@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Dashboard administrator Quizora." />
+    <meta name="robots" content="noindex" />
+    <title>Dashboard Admin — Quizora</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/dashboard.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="Navigasi administrator">
+        <a class="brand brand-light" href="#/dashboard">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><polyline points="9 14 11 16 15 12"/></svg>
+          </span>
+          <span>Quizora</span>
+        </a>
+        <div class="sidebar-label">Menu Admin</div>
+        <nav class="side-nav" aria-label="Menu utama">
+          <a class="side-link" href="#/dashboard" data-nav="dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            <span>Dasbor</span>
+          </a>
+          <a class="side-link" href="#/quizzes" data-nav="quizzes">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span>Kelola Quiz</span>
+          </a>
+          <a class="side-link" href="#/sessions" data-nav="sessions">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Sesi Quiz</span>
+          </a>
+          <a class="side-link" href="#/results" data-nav="results">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+            <span>Hasil Peserta</span>
+          </a>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="side-user">
+            <span class="avatar" id="sideAvatar" aria-hidden="true">A</span>
+            <div class="side-user-info">
+              <div class="side-user-name" id="sideName">Administrator</div>
+              <div class="side-user-role">Administrator</div>
+            </div>
+          </div>
+          <button class="side-logout" id="logoutBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Keluar dari Akun</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+      <div class="main">
+        <header class="topbar">
+          <button class="menu-btn" id="menuBtn" type="button" aria-label="Buka menu navigasi" aria-controls="sidebar" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <div class="topbar-title" id="topbarTitle">Dasbor</div>
+            <div class="topbar-sub" id="topbarSub">Ringkasan aktivitas quiz dan peserta</div>
+          </div>
+          <div class="topbar-right">
+            <div class="user-chip">
+              <span class="avatar" id="topAvatar" aria-hidden="true">A</span>
+              <div>
+                <div class="user-chip-name" id="topName">Administrator</div>
+                <div class="user-chip-role">Administrator</div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main class="content" id="content">
+          <section class="view" id="view-dashboard" aria-live="polite"></section>
+          <section class="view" id="view-quizzes"></section>
+          <section class="view" id="view-editor"></section>
+          <section class="view" id="view-sessions"></section>
+          <section class="view" id="view-results"></section>
+          <section class="view" id="view-result-detail"></section>
+        </main>
+      </div>
+    </div>
+
+    <!-- Dialog: buat sesi -->
+    <dialog class="modal" id="sessionDialog" aria-labelledby="sessionDialogTitle">
+      <form class="modal-card" id="sessionForm" novalidate>
+        <div class="modal-head">
+          <div>
+            <h3 id="sessionDialogTitle">Buat Sesi Baru</h3>
+            <p>Atur quiz, jadwal, dan aturan pengerjaan untuk peserta.</p>
+          </div>
+          <button type="button" class="btn-icon" data-close-dialog="sessionDialog" aria-label="Tutup dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-danger hidden" id="sessionFormError" role="alert"></div>
+          <div class="field">
+            <label for="sessQuiz">Quiz</label>
+            <select class="select" id="sessQuiz" required disabled>
+              <option value="">Memuat quiz...</option>
+            </select>
+            <span class="hint">Hanya quiz berstatus <strong>Dipublikasikan</strong> yang dapat dijadikan sesi.</span>
+          </div>
+          <div class="field">
+            <label for="sessTitle">Judul Sesi <span class="optional">(opsional)</span></label>
+            <input class="input" id="sessTitle" type="text" maxlength="200" placeholder="Kosongkan untuk memakai judul quiz" />
+          </div>
+          <div class="field">
+            <span class="label" id="sessModeLabel">Mode Sesi</span>
+            <div class="choice-row" role="radiogroup" aria-labelledby="sessModeLabel">
+              <label class="choice-pill"><input type="radio" name="sessMode" value="manual" checked /> Manual</label>
+              <label class="choice-pill"><input type="radio" name="sessMode" value="scheduled" /> Terjadwal</label>
+            </div>
+          </div>
+          <div id="manualFields">
+            <div class="field">
+              <label for="sessDuration">Durasi Pengerjaan (menit) <span class="optional">(opsional)</span></label>
+              <input class="input" id="sessDuration" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="Kosongkan = tanpa batas waktu" />
+              <span class="hint">Sesi manual tetap berstatus Draft sampai Anda membukanya. Jika durasi diisi, sesi otomatis ditutup setelah durasi tersebut berjalan (maks. 1440 menit).</span>
+            </div>
+          </div>
+          <div id="scheduledFields" class="hidden">
+            <div class="form-grid">
+              <div class="field">
+                <label for="sessStart">Waktu Mulai</label>
+                <input class="input" id="sessStart" type="datetime-local" />
+                <span class="hint">Sesi terbuka otomatis saat waktu mulai tiba.</span>
+              </div>
+              <div class="field">
+                <label for="sessEnd">Waktu Selesai</label>
+                <input class="input" id="sessEnd" type="datetime-local" />
+                <span class="hint">Sesi tertutup otomatis saat waktu selesai tiba.</span>
+              </div>
+            </div>
+            <p class="hint">Waktu mengikuti zona waktu perangkat Anda dan diproses menggunakan waktu server.</p>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="sessMaxAttempts">Maksimal Percobaan</label>
+              <input class="input" id="sessMaxAttempts" type="number" min="1" max="10" step="1" value="1" inputmode="numeric" />
+              <span class="hint">Antara 1 sampai 10 kali per peserta.</span>
+            </div>
+            <div class="field">
+              <label for="sessRelease">Kebijakan Hasil</label>
+              <select class="select" id="sessRelease">
+                <option value="immediate">Langsung setelah submit</option>
+                <option value="after_close">Setelah sesi ditutup</option>
+                <option value="hidden">Disembunyikan dari peserta</option>
+              </select>
+              <span class="hint">Kapan peserta dapat melihat skor dan rincian.</span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close-dialog="sessionDialog">Batal</button>
+          <button type="submit" class="btn btn-primary" id="sessionSubmit">Buat Sesi</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Dialog: peserta sesi -->
+    <dialog class="modal modal-lg" id="participantsDialog" aria-labelledby="participantsDialogTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <h3 id="participantsDialogTitle">Peserta Sesi</h3>
+            <p id="participantsDialogSub">Pantau peserta yang mengerjakan sesi ini.</p>
+          </div>
+          <button type="button" class="btn-icon" data-close-dialog="participantsDialog" aria-label="Tutup dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div id="participantsMeta"></div>
+          <div id="participantsBody"></div>
+        </div>
+        <div class="modal-actions">
+          <span class="hint modal-note" id="participantsUpdated" aria-live="polite"></span>
+          <button type="button" class="btn btn-secondary" id="participantsRefresh">Muat Ulang</button>
+          <button type="button" class="btn btn-primary" data-close-dialog="participantsDialog">Tutup</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>
+    <script type="module" src="/js/admin.js"></script>
+  </body>
+</html>

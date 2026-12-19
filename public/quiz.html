@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Halaman pengerjaan quiz Quizora." />
+    <meta name="robots" content="noindex" />
+    <title>Mengerjakan Quiz — Quizora</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/quiz.css" />
+  </head>
+  <body class="quiz-page">
+    <header class="quiz-topbar">
+      <a class="brand" href="/user/" aria-label="Kembali ke dasbor Quizora">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><polyline points="9 14 11 16 15 12"/></svg>
+        </span>
+        <span>Quizora</span>
+      </a>
+      <div class="quiz-topbar-title">
+        <div class="quiz-name" id="quizName">Memuat quiz...</div>
+        <div class="session-name" id="sessionName">Menyiapkan sesi Anda</div>
+      </div>
+      <div class="quiz-topbar-right">
+        <span class="badge badge-info hidden" id="attemptBadge"></span>
+        <span class="timer-pill hidden" id="timerPill" role="timer" aria-label="Sisa waktu pengerjaan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/></svg>
+          <span id="timerValue">--:--</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="quiz-container" id="quizRoot"></main>
+
+    <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>
+    <script type="module" src="/js/quiz.js"></script>
+  </body>
+</html>

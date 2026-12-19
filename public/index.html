@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Quizora — platform manajemen quiz online: buat quiz, jadwalkan sesi, dan pantau hasil peserta." />
+    <meta name="robots" content="noindex" />
+    <title>Masuk — Quizora</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/auth.css" />
+  </head>
+  <body class="auth-body">
+    <main class="auth-shell">
+      <section class="auth-hero" aria-label="Tentang Quizora">
+        <div>
+          <a class="brand brand-light" href="/">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><polyline points="9 14 11 16 15 12"/></svg>
+            </span>
+            <span>Quizora</span>
+          </a>
+          <h1>Kelola dan jalankan quiz online dengan percaya diri.</h1>
+          <p class="hero-sub">Satu tempat untuk menyusun bank soal, mengatur sesi ujian, dan memantau hasil peserta secara otomatis.</p>
+          <ul class="auth-features">
+            <li>
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              </span>
+              <div><strong>Bank soal terstruktur</strong><span>Pertanyaan, pilihan, poin, dan kunci jawaban rapi dalam satu quiz.</span></div>
+            </li>
+            <li>
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </span>
+              <div><strong>Sesi manual &amp; terjadwal</strong><span>Buka sesi kapan saja atau atur jadwal yang berjalan otomatis.</span></div>
+            </li>
+            <li>
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+              </span>
+              <div><strong>Penilaian aman di server</strong><span>Jawaban tersimpan otomatis, dinilai di server, dan kunci jawaban tidak pernah dikirim ke peserta.</span></div>
+            </li>
+          </ul>
+        </div>
+        <div class="auth-hero-foot">Autosave jawaban &bull; Waktu server &bull; Role-based access control</div>
+      </section>
+
+      <section class="auth-panel" aria-labelledby="authHeading">
+        <div class="auth-panel-head">
+          <h2 id="authHeading">Selamat datang kembali</h2>
+          <p id="authSubheading">Masuk untuk melanjutkan ke dashboard Anda.</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Pilihan autentikasi">
+          <button type="button" class="auth-tab" id="tabLogin" role="tab" aria-selected="true" aria-controls="loginForm">Masuk</button>
+          <button type="button" class="auth-tab" id="tabRegister" role="tab" aria-selected="false" aria-controls="registerForm">Daftar</button>
+        </div>
+
+        <div class="auth-alert" id="authAlert" role="alert"></div>
+
+        <form class="auth-form" id="loginForm" novalidate>
+          <div class="field">
+            <label for="loginEmail">Email</label>
+            <input class="input" id="loginEmail" name="email" type="email" autocomplete="email" inputmode="email" placeholder="nama@email.com" maxlength="320" required />
+          </div>
+          <div class="field">
+            <label for="loginPassword">Kata sandi</label>
+            <div class="password-wrap">
+              <input class="input" id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" maxlength="200" required />
+              <button type="button" class="password-toggle" data-toggle-password="loginPassword" aria-label="Tampilkan kata sandi">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <button class="btn btn-gradient btn-lg btn-block" type="submit" id="loginSubmit">Masuk</button>
+        </form>
+
+        <form class="auth-form hidden" id="registerForm" novalidate>
+          <div class="field">
+            <label for="registerName">Nama lengkap</label>
+            <input class="input" id="registerName" name="fullName" type="text" autocomplete="name" placeholder="Contoh: Budi Santoso" maxlength="120" required />
+          </div>
+          <div class="field">
+            <label for="registerEmail">Email</label>
+            <input class="input" id="registerEmail" name="email" type="email" autocomplete="email" inputmode="email" placeholder="nama@email.com" maxlength="320" required />
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="registerPassword">Kata sandi</label>
+              <div class="password-wrap">
+                <input class="input" id="registerPassword" name="password" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter" maxlength="200" required />
+                <button type="button" class="password-toggle" data-toggle-password="registerPassword" aria-label="Tampilkan kata sandi">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="registerConfirm">Ulangi kata sandi</label>
+              <div class="password-wrap">
+                <input class="input" id="registerConfirm" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Ulangi kata sandi" maxlength="200" required />
+                <button type="button" class="password-toggle" data-toggle-password="registerConfirm" aria-label="Tampilkan kata sandi">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-gradient btn-lg btn-block" type="submit" id="registerSubmit">Buat Akun</button>
+        </form>
+
+        <p class="auth-foot">Akun baru terdaftar sebagai peserta. Hubungi administrator jika Anda memerlukan akses admin.</p>
+      </section>
+    </main>
+
+    <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>
+    <script type="module" src="/js/auth.js"></script>
+  </body>
+</html>

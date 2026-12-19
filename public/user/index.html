@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Dashboard peserta Quizora — ikuti sesi quiz, kerjakan soal, dan lihat hasil Anda." />
+    <meta name="robots" content="noindex" />
+    <title>Dasbor Peserta — Quizora</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/dashboard.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="Navigasi peserta">
+        <a class="brand brand-light" href="#/dashboard">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><polyline points="9 14 11 16 15 12"/></svg>
+          </span>
+          <span>Quizora</span>
+        </a>
+        <div class="sidebar-label">Menu Peserta</div>
+        <nav class="side-nav" aria-label="Menu utama">
+          <a class="side-link" href="#/dashboard" data-nav="dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            <span>Dasbor</span>
+          </a>
+          <a class="side-link" href="#/results" data-nav="results">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+            <span>Hasil Saya</span>
+          </a>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="side-user">
+            <span class="avatar" id="sideAvatar" aria-hidden="true">P</span>
+            <div class="side-user-info">
+              <div class="side-user-name" id="sideName">Peserta</div>
+              <div class="side-user-role">Peserta</div>
+            </div>
+          </div>
+          <button class="side-logout" id="logoutBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Keluar dari Akun</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+      <div class="main">
+        <header class="topbar">
+          <button class="menu-btn" id="menuBtn" type="button" aria-label="Buka menu navigasi" aria-controls="sidebar" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <div class="topbar-title" id="topbarTitle">Dasbor</div>
+            <div class="topbar-sub" id="topbarSub">Sesi quiz tersedia dan riwayat hasil Anda</div>
+          </div>
+          <div class="topbar-right">
+            <div class="user-chip">
+              <span class="avatar" id="topAvatar" aria-hidden="true">P</span>
+              <div>
+                <div class="user-chip-name" id="topName">Peserta</div>
+                <div class="user-chip-role">Peserta</div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main class="content" id="content">
+          <section class="view" id="view-dashboard" aria-live="polite"></section>
+          <section class="view" id="view-results"></section>
+          <section class="view" id="view-result-detail"></section>
+        </main>
+      </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>
+    <script type="module" src="/js/user.js"></script>
+  </body>
+</html>
