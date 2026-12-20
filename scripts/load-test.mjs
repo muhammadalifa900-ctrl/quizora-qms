@@ -368,6 +368,34 @@ async function runVU(i, gates) {
     if (detailResult.released !== true || detailResult.score !== exp.score || detailResult.correct_count !== exp.correct_count) {
       throw new Error("result: detail hasil tidak sesuai harapan.");
     }
+    // 7. Opt-in safety check-in flow: consent + start, location ping, read own state, stop.
+    // Stopping must clear coordinates on the server (verified in consistency checks).
+    const shareStart = await timed("POST /api/safety/share/start", () =>
+      userApi(token, "POST", "/api/safety/share/start", {
+        consent: true,
+        duration_minutes: 30,
+        group_label: `Bus ${i + 1}`,
+        latitude: Number((-6.2 + i * 0.0001).toFixed(6)),
+        longitude: Number((106.8 + i * 0.0001).toFixed(6)),
+        accuracy: 10,
+      })
+    );
+    if (shareStart.status !== 201) throw new Error(`safety start: ${apiError(shareStart)}`);
+    const sharePing = await timed("POST /api/safety/share/location", () =>
+      userApi(token, "POST", "/api/safety/share/location", {
+        latitude: Number((-6.2001 + i * 0.0001).toFixed(6)),
+        longitude: Number((106.8001 + i * 0.0001).toFixed(6)),
+        accuracy: 8,
+      })
+    );
+    if (sharePing.status !== 200) throw new Error(`safety ping: ${apiError(sharePing)}`);
+    const shareMe = await timed("GET /api/safety/me", () => userApi(token, "GET", "/api/safety/me"));
+    if (shareMe.status !== 200 || shareMe.data?.share?.active !== true) throw new Error(`safety me: ${apiError(shareMe)}`);
+    const shareStop = await timed("POST /api/safety/share/stop", () =>
+      userApi(token, "POST", "/api/safety/share/stop", {})
+    );
+    if (shareStop.status !== 200 || shareStop.data?.ok !== true) throw new Error(`safety stop: ${apiError(shareStop)}`);
+
     info.ok = true;
   } catch (err) {
     info.error = err?.message || String(err);
@@ -480,6 +508,29 @@ async function verifyConsistency(vuResults) {
   add("Verifikasi DB: setiap attempt memiliki tepat 10 baris jawaban", dbAnswerCounts.every((p) => p.ok && p.perAttemptOk) && totalAnswerRows === USERS * QUESTION_COUNT, `total=${totalAnswerRows}, target=${USERS * QUESTION_COUNT}`);
 
   add("Tidak ada kebocoran answer key pada respons user (attempt/restore/result)", metrics.keyLeaks === 0, `terdeteksi=${metrics.keyLeaks}`);
+
+  // Safety: after every VU stopped sharing, admin overview + DB must hold no coordinates.
+  const overviewRes = await adminApi("GET", "/api/safety/overview");
+  const overviewItems = Array.isArray(overviewRes.data?.items) ? overviewRes.data.items : [];
+  const overviewByUser = new Map(overviewItems.map((it) => [it.user_id, it]));
+  const testUserIds = createdUserIds.slice(0, USERS);
+  const overviewStoppedOk =
+    overviewRes.status === 200 &&
+    testUserIds.every((id) => {
+      const it = overviewByUser.get(id);
+      return it && it.share_active === false && it.share_state === "stopped" && it.last_lat === null && it.last_lng === null && it.location_updated_at === null;
+    });
+  add("GET /api/safety/overview (admin) pasca-stop: semua peserta uji tidak membagikan lokasi", overviewStoppedOk, `status=${overviewRes.status}, items=${overviewItems.length}`);
+
+  const safetyRowsRes = testUserIds.length
+    ? await serviceRest(sb, serviceKey, "GET", `safety_shares?select=user_id,last_lat,last_lng,accuracy_m,location_updated_at,share_stop_reason,share_stopped_at,consent_accepted&user_id=in.(${testUserIds.join(",")})`)
+    : { ok: false, data: [] };
+  const safetyRows = Array.isArray(safetyRowsRes.data) ? safetyRowsRes.data : [];
+  const safetyClearedOk =
+    safetyRowsRes.ok &&
+    safetyRows.length === USERS &&
+    safetyRows.every((r) => r.last_lat === null && r.last_lng === null && r.accuracy_m === null && r.location_updated_at === null && r.share_stop_reason === "user" && r.share_stopped_at && r.consent_accepted === true);
+  add("Verifikasi DB: koordinat & akurasi safety_shares NULL setelah stop, consent tercatat", safetyClearedOk, `baris=${safetyRows.length}/${USERS}, ok=${safetyRowsRes.ok}`);
 
   return { checks, dbAnswerRows: totalAnswerRows, vuResults };
 }

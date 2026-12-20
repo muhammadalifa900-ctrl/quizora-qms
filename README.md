@@ -15,12 +15,14 @@ A full-stack Quiz Management System for running timed online quizzes: an admin d
 - Quiz builder: draft → published, multiple-choice questions, options, answer keys, points, delete protection while referenced by sessions.
 - Session management: create sessions (manual or scheduled with open/close times), open/close/cancel, live status display, participant list with attempt state and results.
 - Results per session/participant with score, correct count, status, and timestamps.
+- Safety Peserta: participant check-ins (`Aman` / `Butuh Bantuan`), opt-in location sharing state, stale (> 5 min) indicator, last location/accuracy, Google Maps links, filters, search, and 20-second auto-refresh.
 
 **Participant**
 - Self-registration and login.
 - Dashboard with available sessions (open now, upcoming, closed) and personal attempt history.
 - Timed quiz page with countdown, autosave per answer batch, autosave/reload restore from the server, submit with confirmation, and automatic expiry handling.
 - Result view with score and per-question review after submission.
+- Safety Check-in: explicit consent before any location is collected, 30/60/120/240/480-minute sharing windows, automatic ~30-second location updates while the page is open, one-tap stop (coordinates deleted immediately), manual `Saya Aman` / `Butuh Bantuan` check-in without location, and a WhatsApp live-location guide.
 
 **Security**
 - Participants can only read their own attempts/results; admin routes return `403` for participants and `401` for unauthenticated requests.
@@ -28,7 +30,8 @@ A full-stack Quiz Management System for running timed online quizzes: an admin d
 - All attempts/session transitions and mutations are validated server-side, with row locking in RPCs to prevent duplicate attempts and duplicate grading.
 - RLS enabled on all application tables; direct PostgREST access with the anon key cannot read other users' data, answer keys, or mutate attempts.
 - Rate limiting is stored in PostgreSQL (`public.rate_limits` + `check_rate_limit` RPC), so limits hold across serverless instances.
-- Strict security headers and CSP configured in `netlify.toml`.
+- Safety data is consent-first and privacy-minimal: no share without server-side `consent: true`, no location history, coordinates cleared on stop/expiry, admin-only overview, no direct table/RPC access for browsers, and automatic 24-hour retention purge.
+- Strict security headers and CSP configured in `netlify.toml`; `Permissions-Policy` allows geolocation only for self (`geolocation=(self)`).
 
 ## Project Structure
 
@@ -45,17 +48,19 @@ netlify/functions/
     app.js, router.js         Route table and dispatch + RBAC
     auth.js, supabase.js      Token verification, PostgREST helpers
     rate-limit.js             DB-backed fixed-window limiter
-    handlers/                 Route handlers (auth, quizzes, sessions, attempts, results, profile, dashboard, config)
+    handlers/                 Route handlers (auth, quizzes, sessions, attempts, results, profile, dashboard, config, safety)
 supabase/
-  migrations/                 SQL migrations (schema, functions, RLS, rate limits)
+  migrations/                 SQL migrations (schema, functions, RLS, rate limits, safety)
   seed.sql                    Demo seed (published quiz + 2 sessions)
 scripts/
   db-apply.mjs                Runner for migrations / seed (uses pg + SUPABASE_DB_URL)
   bootstrap-admin.mjs         Creates/promotes the admin account
   seed-demo.mjs               Applies demo seed and publishes its quiz
   local-server.mjs            Local HTTP server for dev/tests (in-process API + static public/)
-  security-test.mjs           Automated security test suite (94 checks)
-  load-test.mjs               Real concurrent load + consistency + race test (20 VUs)
+  security-test.mjs           Automated security test suite (144 checks, including safety/consent/RLS)
+  load-test.mjs               Real concurrent load + consistency + race test (20 VUs, includes safety flow)
+docs/
+  SAFETY_GUIDE.md             Indonesian committee & participant guide (Quizora + WhatsApp live location)
 netlify.toml                  Publish dir, headers/CSP, function config
 ```
 
@@ -141,21 +146,25 @@ The project builds with no build command and publishes `public/`; functions live
 Start the local server (`npm run serve:local`) or point `BASE_URL` at the deployed site, then:
 
 ```bash
-npm run security-test   # 94 checks: auth, RBAC, IDOR, RLS, answer-key secrecy, grading, session lifecycle, rate limiting
-npm run load-test       # 20 concurrent virtual users, consistency checks, race-condition tests
+npm run security-test   # 144 checks: auth, RBAC, IDOR, RLS, answer-key secrecy, grading, session lifecycle, safety consent/privacy/expiry, rate limiting
+npm run load-test       # 20 concurrent virtual users, quiz + safety flows, consistency checks, race-condition tests
 ```
 
 Both scripts create their own fixtures (users, quiz, session) and clean them up afterwards unless `SECURITY_TEST_KEEP=1` / `LOAD_TEST_KEEP=1` is set. `load-test` writes measured results to `load-test-results.json` (gitignored).
 
-Latest verified results (2026-12-19):
+Latest verified results (2026-12-19/20, deploy `6b26331d39961751f2933c79`):
 
-- Security test: **94/94 passed** against both `http://localhost:8888` and `https://quizora-qms.netlify.app`.
-- Load test: **20/20 virtual users completed**, 0/180 failed requests, all 11 consistency checks passed, all 3 race checks passed, on both local and deployed targets.
+- Security test: **144/144 passed** against both `http://localhost:8888` and `https://quizora-qms.netlify.app`.
+- Load test: **20/20 virtual users completed**, 0/260 failed requests, 13/13 consistency checks passed, 3/3 race checks passed, on both local and deployed targets.
+- UI smoke test (headless Edge + mocked GPS, local): **14/14 passed** for participant share/stop/check-in and admin overview/maps/cleanup flows.
+- Live load phase: 19.32 s, 13.46 req/s; p50 1190 ms, p95 2745 ms, p99 3140 ms, max 3304 ms.
 
-See [LOAD_TEST_REPORT.md](LOAD_TEST_REPORT.md) for the full measured latency tables and methodology.
+See [LOAD_TEST_REPORT.md](LOAD_TEST_REPORT.md) for the full measured latency tables and methodology, and [docs/SAFETY_GUIDE.md](docs/SAFETY_GUIDE.md) for the outing safety SOP and WhatsApp live-location guide.
 
 ## Notes & Limitations
 
 - The deployed API performs several sequential round trips to Supabase (token verification, profile lookup, rate-limit RPC, action RPC). Combined with the distance to the Supabase region (e.g. `eu-west-1`), per-request latency from Indonesia is roughly 0.8–3 seconds under 20 concurrent users. To reduce latency for a specific audience, choose a Supabase region closer to users or use a closer Netlify region/functions deployment; optionally cache short-lived profile lookups.
 - The load test is a single-generator test (client and generator on one machine). Results represent 20 concurrent users, not a capacity ceiling for hundreds of users.
+- Browser geolocation works only over HTTPS/localhost, requires a user gesture and permission, and updates only while the Quizora page is open and visible. It cannot track a locked, offline, or lost phone. Use the WhatsApp/Google Maps live-location fallback and roll call described in `docs/SAFETY_GUIDE.md`.
+- Safety location is stored as a single latest point only (no history), is never included in check-in requests, and is cleared on stop/expiry with a 24-hour retention purge.
 - Demo content comes from `supabase/seed.sql`; no mock data is used in application code.

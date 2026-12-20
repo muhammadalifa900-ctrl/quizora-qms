@@ -8,6 +8,7 @@ import * as quizzesHandler from "./handlers/quizzes.js";
 import * as sessionsHandler from "./handlers/sessions.js";
 import * as attemptsHandler from "./handlers/attempts.js";
 import * as resultsHandler from "./handlers/results.js";
+import * as safetyHandler from "./handlers/safety.js";
 
 export function createApp() {
   const router = new Router();
@@ -49,6 +50,15 @@ export function createApp() {
   // ---------------------------------------------------------------- results
   router.add("GET", "/api/results", resultsHandler.listResults);
   router.add("GET", "/api/results/:id", resultsHandler.getResult);
+
+  // ---------------------------------------------------------------- safety
+  // Participant safety check-in and explicit, time-boxed location sharing.
+  router.add("GET", "/api/safety/me", safetyHandler.getMySafety);
+  router.add("POST", "/api/safety/share/start", safetyHandler.startShare);
+  router.add("POST", "/api/safety/share/location", safetyHandler.updateLocation);
+  router.add("POST", "/api/safety/share/stop", safetyHandler.stopShare);
+  router.add("POST", "/api/safety/checkin", safetyHandler.checkin);
+  router.add("GET", "/api/safety/overview", safetyHandler.getSafetyOverview, { admin: true });
 
   return (req, context) => router.handle(req, context);
 }

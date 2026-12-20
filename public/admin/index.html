@@ -12,6 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/css/base.css" />
     <link rel="stylesheet" href="/css/dashboard.css" />
+    <link rel="stylesheet" href="/css/safety.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -39,6 +40,10 @@
           <a class="side-link" href="#/results" data-nav="results">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
             <span>Hasil Peserta</span>
+          </a>
+          <a class="side-link" href="#/safety" data-nav="safety">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Safety Peserta</span>
           </a>
         </nav>
         <div class="sidebar-foot">
@@ -85,6 +90,7 @@
           <section class="view" id="view-sessions"></section>
           <section class="view" id="view-results"></section>
           <section class="view" id="view-result-detail"></section>
+          <section class="view" id="view-safety" aria-live="polite"></section>
         </main>
       </div>
     </div>

@@ -1,0 +1,424 @@
+/* ==========================================================================
+   Quizora — Safety check-in & opt-in location sharing
+   Shared by the participant (#/safety) and admin (#/safety) views.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- Shared */
+.stat-icon.red {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.safety-card .card-header h3,
+.safety-guide-card .card-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.safety-card .card-header h3 svg,
+.safety-guide-card .card-header h3 svg {
+  width: 18px;
+  height: 18px;
+  color: var(--primary);
+  flex: 0 0 auto;
+}
+
+.safety-card .card-header .optional,
+.safety-guide-card .card-header .optional {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-faint);
+}
+
+.safety-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.safety-actions-split {
+  justify-content: flex-start;
+}
+
+/* ---------------------------------------------------------------- Participant */
+.safety-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+
+.safety-card {
+  height: 100%;
+}
+
+.safety-lead {
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.safety-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.safety-form .form-grid {
+  margin-bottom: 0;
+}
+
+.safety-consent {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border: 1px solid var(--primary-border);
+  background: var(--primary-soft);
+  border-radius: 12px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #312e81;
+  cursor: pointer;
+}
+
+.safety-consent input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex: 0 0 auto;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.safety-consent-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: #4338ca;
+}
+
+.safety-active-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.safety-active-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.safety-active-head strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.safety-active-head p {
+  margin-top: 4px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.safety-live-dot {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--success);
+  flex: 0 0 auto;
+}
+
+.safety-live-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--success);
+  opacity: 0.5;
+  animation: safetyPulse 1.8s ease-out infinite;
+}
+
+@keyframes safetyPulse {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+.safety-meta {
+  margin-bottom: 0;
+}
+
+.safety-active-panel #safetyTrackerMsg:empty {
+  display: none;
+}
+
+.safety-last-checkin {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+}
+
+.safety-last-checkin svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.safety-status-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 0.86rem;
+}
+
+.safety-checkin-current {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.safety-checkin-current .alert {
+  margin-bottom: 0;
+}
+
+.safety-checkin-current + .field {
+  margin-bottom: 14px;
+}
+
+.safety-checkin-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+  margin-bottom: 0;
+}
+
+.safety-checkin-note svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.safety-notice {
+  margin-bottom: 16px;
+}
+
+.safety-guide-card {
+  margin-top: 4px;
+}
+
+.safety-guide-card p {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.safety-steps {
+  margin: 12px 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.safety-steps li::marker {
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* ---------------------------------------------------------------- Admin */
+.safety-banner {
+  margin-bottom: 16px;
+}
+
+.safety-admin-card {
+  overflow: hidden;
+}
+
+.safety-admin-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+}
+
+.safety-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.safety-filter-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.safety-filter-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.safety-filter-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.safety-search {
+  margin-left: auto;
+  min-width: 220px;
+}
+
+.safety-search .input {
+  width: 100%;
+}
+
+.safety-table-wrap {
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+}
+
+.safety-table {
+  min-width: 880px;
+}
+
+.safety-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.safety-person .avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 0.74rem;
+}
+
+.safety-note {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 8px;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+}
+
+.safety-coords {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.safety-location {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.safety-location-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.safety-table tr.safety-row-alert td {
+  background: #fff5f5;
+}
+
+.safety-table tr.safety-row-alert td:first-child {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.safety-table tr.safety-row-stale td {
+  background: #fffdf5;
+}
+
+.safety-table tr.safety-row-stale td:first-child {
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+
+.safety-admin-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.safety-admin-foot .hint {
+  margin: 0;
+}
+
+#safetyTableBody .empty-state,
+#safetyTableBody .loading-block {
+  padding: 34px 20px;
+}
+
+#safetyTableBody .empty-state p {
+  max-width: 460px;
+}
+
+/* ---------------------------------------------------------------- Responsive */
+@media (max-width: 1024px) {
+  .safety-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .safety-actions .btn,
+  .safety-actions-split .btn {
+    flex: 1 1 100%;
+  }
+
+  .safety-search {
+    margin-left: 0;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .safety-consent {
+    padding: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .safety-live-dot::after {
+    animation: none;
+  }
+}

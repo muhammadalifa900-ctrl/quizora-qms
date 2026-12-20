@@ -68,6 +68,7 @@ let tokenB = "";
 let userAId = "";
 let userBId = "";
 let registeredUserId = "";
+let regToken = "";
 let quizId = "";
 let draftQuizId = "";
 const sessionIds = [];
@@ -170,6 +171,12 @@ async function main() {
   const csp = page.headers?.get("content-security-policy") || "";
   check("Homepage sends a strict CSP without unsafe-inline/unsafe-eval", page.status === 200 && csp.includes("script-src 'self'") && !csp.includes("unsafe-inline") && !csp.includes("unsafe-eval"), `csp=${csp}`);
   check("Homepage sends X-Frame-Options: DENY and nosniff", page.headers?.get("x-frame-options") === "DENY" && page.headers?.get("x-content-type-options") === "nosniff");
+  const permissionsPolicy = page.headers?.get("permissions-policy") || "";
+  check(
+    "Permissions-Policy allows geolocation only for self (camera/mic stay blocked)",
+    /geolocation=\(self\)/.test(permissionsPolicy) && permissionsPolicy.includes("camera=()") && permissionsPolicy.includes("microphone=()"),
+    `policy=${permissionsPolicy}`
+  );
   check("Homepage HTML/JS never contains the service role key", !page.text.includes(serviceKey) && !page.text.includes("service_role"));
 
   const apiCfg = await api("", "GET", "/api/profile");
@@ -190,6 +197,7 @@ async function main() {
   const regLogin = await signInWithPassword(sb, anonKey, regEmail, regPass);
   check("Newly registered participant can sign in immediately", regLogin.ok && !!regLogin.data?.access_token, regLogin.ok ? "ok" : regLogin.error);
   if (regLogin.ok) {
+    regToken = regLogin.data.access_token;
     const regProfile = await api(regLogin.data.access_token, "GET", "/api/profile");
     check(
       "Registered profile always has role 'user' (client-supplied role ignored)",
@@ -216,6 +224,12 @@ async function main() {
   check("GET /api/attempts/:id without token -> 401", noAuthAttempt.status === 401, info(noAuthAttempt));
   const noAuthResults = await api("", "GET", "/api/results");
   check("GET /api/results without token -> 401", noAuthResults.status === 401, info(noAuthResults));
+  const noAuthSafetyMe = await api("", "GET", "/api/safety/me");
+  check("GET /api/safety/me without token -> 401", noAuthSafetyMe.status === 401, info(noAuthSafetyMe));
+  const noAuthSafetyStart = await api("", "POST", "/api/safety/share/start", { consent: true });
+  check("POST /api/safety/share/start without token -> 401", noAuthSafetyStart.status === 401, info(noAuthSafetyStart));
+  const noAuthSafetyOverview = await api("", "GET", "/api/safety/overview");
+  check("GET /api/safety/overview without token -> 401", noAuthSafetyOverview.status === 401, info(noAuthSafetyOverview));
 
   // ================================================================== 3. RBAC: users blocked from admin API
   section("RBAC — participant blocked from admin endpoints");
@@ -234,6 +248,7 @@ async function main() {
     ["PATCH", `/api/sessions/${s1Id}/open`],
     ["PATCH", `/api/sessions/${s1Id}/close`],
     ["PATCH", `/api/sessions/${s1Id}/cancel`],
+    ["GET", "/api/safety/overview"],
   ];
   for (const [method, path] of adminEndpoints) {
     const res = await api(tokenA, method, path, method === "GET" || method === "DELETE" ? undefined : { title: "x" });
@@ -458,7 +473,148 @@ async function main() {
   const deleteDraft = await api(adminToken, "DELETE", `/api/quizzes/${draftQuizId}`);
   check("Draft quiz without sessions can be deleted by admin", deleteDraft.status === 200 && r(deleteDraft).ok === true, info(deleteDraft));
 
-  // ================================================================== 7. Rate limiting (durable DB-backed fixed window)
+  // ================================================================== 7. Safety check-in & opt-in location sharing
+  section("Safety check-in & opt-in location sharing (consent, privacy, expiry)");
+  {
+    const overviewOf = async () => (r(await api(adminToken, "GET", "/api/safety/overview")).items || []);
+    const findItem = (items, id) => items.find((i) => i.user_id === id);
+    const baseShare = { consent: true, duration_minutes: 60, group_label: "Bus 2", latitude: -6.2, longitude: 106.8166, accuracy: 12 };
+
+    const noConsent = await api(tokenA, "POST", "/api/safety/share/start", { ...baseShare, consent: undefined });
+    check("Share start without consent -> 422 CONSENT_REQUIRED (default off)", noConsent.status === 422 && code(noConsent) === "CONSENT_REQUIRED", info(noConsent));
+    const falseConsent = await api(tokenA, "POST", "/api/safety/share/start", { ...baseShare, consent: "yes" });
+    check("Share start with non-boolean consent ('yes') -> 422 CONSENT_REQUIRED", falseConsent.status === 422 && code(falseConsent) === "CONSENT_REQUIRED", info(falseConsent));
+    const meBefore = r(await api(tokenA, "GET", "/api/safety/me"));
+    check("Before sharing: GET /api/safety/me is inactive with no location", meBefore.share?.active === false && meBefore.share?.last_state === "none" && meBefore.share?.location_updated_at === null, JSON.stringify(meBefore));
+
+    const badDuration = await api(tokenA, "POST", "/api/safety/share/start", { ...baseShare, duration_minutes: 10 });
+    check("Share start with duration below 15 minutes -> 422", badDuration.status === 422, info(badDuration));
+    const tooLong = await api(tokenA, "POST", "/api/safety/share/start", { ...baseShare, duration_minutes: 481 });
+    check("Share start with duration above 480 minutes -> 422", tooLong.status === 422, info(tooLong));
+    const badLat = await api(tokenA, "POST", "/api/safety/share/start", { ...baseShare, latitude: 91 });
+    check("Share start with out-of-range latitude -> 422", badLat.status === 422, info(badLat));
+    const badAcc = await api(tokenA, "POST", "/api/safety/share/start", { ...baseShare, accuracy: -1 });
+    check("Share start with negative accuracy -> 422", badAcc.status === 422, info(badAcc));
+    const badGroup = await api(tokenA, "POST", "/api/safety/share/start", { ...baseShare, group_label: "x".repeat(81) });
+    check("Share start with group label over 80 chars -> 422", badGroup.status === 422, info(badGroup));
+
+    const startA = await api(tokenA, "POST", "/api/safety/share/start", baseShare);
+    check("Consented share start -> 201 with expiry window", startA.status === 201 && r(startA).ok === true && !!r(startA).share_started_at && !!r(startA).share_expires_at, info(startA));
+    const meA = r(await api(tokenA, "GET", "/api/safety/me"));
+    check(
+      "GET /api/safety/me shows active share, consent version & accuracy but no coordinates",
+      meA.share?.active === true && meA.share?.consent_version === "safety-2026-12-19" && meA.share?.accuracy_m === 12 && meA.share?.location_updated_at && !("last_lat" in meA.share) && !("last_lng" in meA.share) && !("last_lat" in meA),
+      JSON.stringify(meA)
+    );
+    const doubleStart = await api(tokenA, "POST", "/api/safety/share/start", baseShare);
+    check("Starting a second share while one is active -> 409 SHARE_ACTIVE", doubleStart.status === 409 && code(doubleStart) === "SHARE_ACTIVE", info(doubleStart));
+
+    const overviewA = findItem(await overviewOf(), userAId);
+    check(
+      "Admin overview shows shared location for consenting participant only",
+      overviewA?.share_active === true && overviewA?.last_lat === -6.2 && overviewA?.last_lng === 106.8166 && overviewA?.accuracy_m === 12 && overviewA?.location_stale === false && overviewA?.group_label === "Bus 2",
+      JSON.stringify(overviewA)
+    );
+    const overviewB0 = findItem(await overviewOf(), userBId);
+    check("Admin overview shows no location for user B (no consent given)", overviewB0?.share_active === false && overviewB0?.last_lat === null && overviewB0?.last_lng === null, JSON.stringify(overviewB0));
+
+    const moveA = await api(tokenA, "POST", "/api/safety/share/location", { latitude: -6.21, longitude: 106.82, accuracy: 9 });
+    check("Active share accepts a location update -> 200", moveA.status === 200 && r(moveA).ok === true && !!r(moveA).location_updated_at, info(moveA));
+    const overviewA2 = findItem(await overviewOf(), userAId);
+    check("Admin overview reflects latest coordinates and accuracy", overviewA2?.last_lat === -6.21 && overviewA2?.last_lng === 106.82 && overviewA2?.accuracy_m === 9, JSON.stringify(overviewA2));
+    const badMove = await api(tokenA, "POST", "/api/safety/share/location", { latitude: -6.21, longitude: 181, accuracy: 9 });
+    check("Location update with out-of-range longitude -> 422", badMove.status === 422, info(badMove));
+
+    // User B never consented: updates must not create a share or location.
+    const sneakyB = await api(tokenB, "POST", "/api/safety/share/location", { latitude: -6.3, longitude: 106.9, accuracy: 20 });
+    check("Location update without an active/consented share -> 409 SHARE_NOT_ACTIVE", sneakyB.status === 409 && code(sneakyB) === "SHARE_NOT_ACTIVE", info(sneakyB));
+    const overviewB1 = findItem(await overviewOf(), userBId);
+    check("Rejected location update stored nothing for user B", overviewB1?.share_active === false && overviewB1?.last_lat === null && overviewB1?.last_lng === null, JSON.stringify(overviewB1));
+
+    // RLS / direct access: browsers cannot read the table or call the RPCs.
+    const rlsSafetyA = await sbAs(tokenA, "GET", "safety_shares?select=*");
+    check("RLS: participant direct read of safety_shares returns no rows", [200, 401, 403].includes(rlsSafetyA.status) && (!Array.isArray(rlsSafetyA.data) || rlsSafetyA.data.length === 0), info(rlsSafetyA));
+    const rlsSafetyAnon = await httpJson(`${sb}/rest/v1/safety_shares?select=*`, { apikey: anonKey });
+    check("Anon key alone cannot read safety_shares", [401, 403].includes(rlsSafetyAnon.status) && !rlsSafetyAnon.ok, info(rlsSafetyAnon));
+    const directRpc = await sbAs(tokenA, "POST", "rpc/safety_update_location", { p_user_id: userBId, p_lat: -6.3, p_lng: 106.9, p_accuracy: 20 });
+    check("Participant cannot execute safety RPCs directly", directRpc.status >= 400, info(directRpc));
+    const directInsert = await sbAs(tokenA, "POST", "safety_shares", { user_id: userAId, group_label: "x" });
+    check("Participant cannot insert safety_shares directly", [401, 403].includes(directInsert.status), info(directInsert));
+
+    // Admin overview never exposes coordinates in a forged/inactive state.
+    const overviewText = (await api(adminToken, "GET", "/api/safety/overview")).text;
+    check("Admin overview never leaks service role key or consent internals of other users", !overviewText.includes(serviceKey) && !overviewText.includes("consent_accepted"));
+
+    // Check-in without any location consent (registered user who never shares).
+    const needHelp = await api(regToken, "POST", "/api/safety/checkin", { status: "need_help", note: "Tertinggal di gerbang belakang", group_label: "Bus 3" });
+    check("Check-in 'need_help' works without location sharing -> 200", needHelp.status === 200 && r(needHelp).safety_status === "need_help" && r(needHelp).status_note === "Tertinggal di gerbang belakang", info(needHelp));
+    const regMe = r(await api(regToken, "GET", "/api/safety/me"));
+    check("Check-in stores no location and keeps share inactive", regMe.share?.active === false && regMe.share?.location_updated_at === null && regMe.group_label === "Bus 3" && regMe.safety_status === "need_help", JSON.stringify(regMe));
+    const overviewReg = findItem(await overviewOf(), registeredUserId);
+    check("Admin overview flags need_help with no location for non-sharing participant", overviewReg?.safety_status === "need_help" && overviewReg?.share_active === false && overviewReg?.last_lat === null && overviewReg?.status_note === "Tertinggal di gerbang belakang", JSON.stringify(overviewReg));
+    const badStatus = await api(regToken, "POST", "/api/safety/checkin", { status: "lost" });
+    check("Check-in with invalid status -> 422", badStatus.status === 422, info(badStatus));
+    const longNote = await api(regToken, "POST", "/api/safety/checkin", { status: "safe", note: "n".repeat(301) });
+    check("Check-in with note over 300 chars -> 422", longNote.status === 422, info(longNote));
+    const safeCheckin = await api(regToken, "POST", "/api/safety/checkin", { status: "safe" });
+    check("Check-in 'safe' updates status -> 200", safeCheckin.status === 200 && r(safeCheckin).safety_status === "safe", info(safeCheckin));
+
+    // Participant-initiated stop clears location immediately on server.
+    const stopA = await api(tokenA, "POST", "/api/safety/share/stop", {});
+    check("Participant stops sharing -> 200 with stopped_at", stopA.status === 200 && r(stopA).ok === true && !!r(stopA).share_stopped_at, info(stopA));
+    const meAStopped = r(await api(tokenA, "GET", "/api/safety/me"));
+    check("After stop: share inactive, last_state 'stopped', no location fields exposed", meAStopped.share?.active === false && meAStopped.share?.last_state === "stopped" && meAStopped.share?.location_updated_at === null && meAStopped.share?.accuracy_m === null, JSON.stringify(meAStopped));
+    const dbA = (await serviceRest(sb, serviceKey, "GET", `safety_shares?user_id=eq.${userAId}&select=last_lat,last_lng,accuracy_m,location_updated_at,consent_accepted,consent_version,share_stop_reason`)).data?.[0] || {};
+    check(
+      "DB after stop: coordinates & accuracy are NULL, stop reason 'user', consent evidence retained",
+      dbA.last_lat === null && dbA.last_lng === null && dbA.accuracy_m === null && dbA.location_updated_at === null && dbA.share_stop_reason === "user" && dbA.consent_accepted === true && dbA.consent_version === "safety-2026-12-19",
+      JSON.stringify(dbA)
+    );
+    const overviewAStopped = findItem(await overviewOf(), userAId);
+    check("Admin overview after stop: no location, share_state 'stopped'", overviewAStopped?.share_active === false && overviewAStopped?.share_state === "stopped" && overviewAStopped?.last_lat === null && overviewAStopped?.last_lng === null && overviewAStopped?.location_updated_at === null, JSON.stringify(overviewAStopped));
+    const moveAfterStop = await api(tokenA, "POST", "/api/safety/share/location", { latitude: -6.22, longitude: 106.83, accuracy: 9 });
+    check("Location update after stop -> 409 SHARE_NOT_ACTIVE", moveAfterStop.status === 409 && code(moveAfterStop) === "SHARE_NOT_ACTIVE", info(moveAfterStop));
+
+    // Expiry path: start a share for B, then move its window into the past (service role), and verify lazy sync.
+    const startB = await api(tokenB, "POST", "/api/safety/share/start", { ...baseShare, group_label: "Bus 4", latitude: -6.4, longitude: 106.7, accuracy: 15 });
+    check("User B can start a consented share -> 201", startB.status === 201, info(startB));
+    const overviewBShared = findItem(await overviewOf(), userBId);
+    check("Admin overview shows B's location while active", overviewBShared?.share_active === true && overviewBShared?.last_lat === -6.4 && overviewBShared?.last_lng === 106.7, JSON.stringify(overviewBShared));
+    const nowIso = new Date();
+    const pastStart = new Date(nowIso.getTime() - 2 * 60 * 60 * 1000).toISOString();
+    const pastEnd = new Date(nowIso.getTime() - 60 * 60 * 1000).toISOString();
+    const expireB = await serviceRest(sb, serviceKey, "PATCH", `safety_shares?user_id=eq.${userBId}`, { share_started_at: pastStart, share_expires_at: pastEnd });
+    check("Test fixture: moved B's share window into the past", expireB.ok, info(expireB));
+    const meBExpired = r(await api(tokenB, "GET", "/api/safety/me"));
+    check("Expired share is detected on read: inactive, last_state 'expired', no location exposed", meBExpired.share?.active === false && meBExpired.share?.last_state === "expired" && meBExpired.share?.location_updated_at === null && meBExpired.share?.accuracy_m === null, JSON.stringify(meBExpired));
+    const dbB = (await serviceRest(sb, serviceKey, "GET", `safety_shares?user_id=eq.${userBId}&select=last_lat,last_lng,accuracy_m,location_updated_at,share_stop_reason`)).data?.[0] || {};
+    check("DB after expiry: coordinates cleared and stop reason 'expired'", dbB.last_lat === null && dbB.last_lng === null && dbB.accuracy_m === null && dbB.location_updated_at === null && dbB.share_stop_reason === "expired", JSON.stringify(dbB));
+    const overviewBExpired = findItem(await overviewOf(), userBId);
+    check("Admin overview after expiry: share_state 'expired' and no location", overviewBExpired?.share_active === false && overviewBExpired?.share_state === "expired" && overviewBExpired?.last_lat === null && overviewBExpired?.last_lng === null && overviewBExpired?.location_updated_at === null, JSON.stringify(overviewBExpired));
+    const moveAfterExpiry = await api(tokenB, "POST", "/api/safety/share/location", { latitude: -6.41, longitude: 106.71, accuracy: 15 });
+    check("Location update after expiry -> 409 SHARE_NOT_ACTIVE", moveAfterExpiry.status === 409 && code(moveAfterExpiry) === "SHARE_NOT_ACTIVE", info(moveAfterExpiry));
+    const restartAfterStop = await api(tokenA, "POST", "/api/safety/share/start", { ...baseShare, duration_minutes: 30, latitude: -6.25, longitude: 106.85 });
+    check("Participant can start a fresh share after stopping -> 201", restartAfterStop.status === 201, info(restartAfterStop));
+    const freshA = r(await api(tokenA, "GET", "/api/safety/me"));
+    check("Fresh share is active again with a new expiry", freshA.share?.active === true && freshA.share?.expires_at !== null, JSON.stringify(freshA.share));
+    await api(tokenA, "POST", "/api/safety/share/stop", {});
+
+    // Rate limit on share start (20 per 10 minutes per user; 429 keeps Retry-After).
+    let first429 = null;
+    let retryAfter = null;
+    for (let i = 0; i < 26; i += 1) {
+      const res = await api(tokenB, "POST", "/api/safety/share/start", { ...baseShare, consent: false });
+      if (res.status === 429) {
+        first429 = i + 1;
+        retryAfter = res.headers?.get("retry-after");
+        break;
+      }
+    }
+    check("Burst above the share-start limit triggers 429 RATE_LIMITED", first429 !== null, `first429=${first429}`);
+    check("Safety 429 response includes Retry-After header", Boolean(retryAfter), `retry-after=${retryAfter}`);
+  }
+
+  // ================================================================== 8. Rate limiting (durable DB-backed fixed window)
   section("Rate limiting");
   {
     let first429 = null;

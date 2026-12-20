@@ -27,6 +27,7 @@ import {
   bindRetry,
 } from "./ui.js";
 import { icon } from "./icons.js";
+import { renderSafetyView, cleanupSafetyView, stopSafetyTracker } from "./user-safety.js";
 
 /* ------------------------------------------------------------------ State */
 let profile = null;
@@ -47,6 +48,7 @@ const VIEW_META = {
   dashboard: { title: "Dasbor", sub: "Sesi quiz tersedia dan riwayat hasil Anda", view: "view-dashboard" },
   results: { title: "Hasil Saya", sub: "Riwayat percobaan quiz yang pernah Anda kerjakan", view: "view-results" },
   resultDetail: { title: "Rincian Hasil", sub: "Skor dan rincian jawaban Anda", view: "view-result-detail" },
+  safety: { title: "Safety Check-in", sub: "Berbagi lokasi sukarela dan kabar aman ke panitia", view: "view-safety" },
 };
 
 function serverNow() {
@@ -89,6 +91,7 @@ function parseHash() {
   const [pathPart] = raw.split("?");
   const segments = pathPart.split("/").filter(Boolean).map((s) => decodeURIComponent(s));
   if (!segments.length || segments[0] === "dashboard") return { name: "dashboard", key: "dashboard" };
+  if (segments[0] === "safety") return { name: "safety", key: "safety" };
   if (segments[0] === "results") {
     if (segments[1]) return { name: "resultDetail", id: segments[1], key: `results/${segments[1]}` };
     return { name: "results", key: "results" };
@@ -288,6 +291,7 @@ function dashboardHtml({ available, upcoming, recent, recentPagination }) {
         <p>Siap mengerjakan quiz hari ini? Berikut sesi yang tersedia dan perkembangan hasil Anda.</p>
       </div>
       <div class="view-actions">
+        <a class="btn btn-secondary" href="#/safety">${icon("shield")}Safety Check-in</a>
         <button type="button" class="btn btn-secondary" data-dash-refresh>${icon("refresh")}Muat Ulang</button>
       </div>
     </div>
@@ -793,6 +797,7 @@ async function handleRoute() {
       return;
     }
     stopDashTicker();
+    cleanupSafetyView();
     const meta = VIEW_META[route.name];
     const container = document.getElementById(meta.view);
     setActiveNav(route.name);
@@ -803,6 +808,7 @@ async function handleRoute() {
     lastRoute = route;
 
     if (route.name === "dashboard") await renderDashboard(container);
+    else if (route.name === "safety") await renderSafetyView(container);
     else if (route.name === "results") await renderHistory(container);
     else await renderResultDetailView(container, route.id);
   } catch (err) {
@@ -850,7 +856,10 @@ function wireShell() {
       variant: "danger",
       iconName: "logout",
     });
-    if (confirmed) signOut();
+    if (confirmed) {
+      stopSafetyTracker();
+      signOut();
+    }
   });
 
   // Pause timers while the tab is hidden, refresh on return so countdowns stay accurate.
