@@ -64,8 +64,8 @@
 
         <form class="auth-form" id="loginForm" novalidate>
           <div class="field">
-            <label for="loginEmail">Email</label>
-            <input class="input" id="loginEmail" name="email" type="email" autocomplete="email" inputmode="email" placeholder="nama@email.com" maxlength="320" required />
+            <label for="loginIdentifier">Username atau email</label>
+            <input class="input" id="loginIdentifier" name="identifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="username atau nama@email.com" maxlength="320" required />
           </div>
           <div class="field">
             <label for="loginPassword">Kata sandi</label>
@@ -83,6 +83,11 @@
           <div class="field">
             <label for="registerName">Nama lengkap</label>
             <input class="input" id="registerName" name="fullName" type="text" autocomplete="name" placeholder="Contoh: Budi Santoso" maxlength="120" required />
+          </div>
+          <div class="field">
+            <label for="registerUsername">Username</label>
+            <input class="input" id="registerUsername" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Contoh: budi.santoso" minlength="3" maxlength="30" aria-describedby="registerUsernameHint" required />
+            <span class="hint" id="registerUsernameHint">3–30 karakter: huruf kecil, angka, titik, atau garis bawah. Dipakai untuk masuk.</span>
           </div>
           <div class="field">
             <label for="registerEmail">Email</label>
@@ -111,7 +116,7 @@
           <button class="btn btn-gradient btn-lg btn-block" type="submit" id="registerSubmit">Buat Akun</button>
         </form>
 
-        <p class="auth-foot">Akun baru terdaftar sebagai peserta. Hubungi administrator jika Anda memerlukan akses admin.</p>
+        <p class="auth-foot">Akun baru terdaftar sebagai peserta. Gunakan username atau email saat masuk. Hubungi administrator jika Anda memerlukan akses admin.</p>
       </section>
     </main>
 

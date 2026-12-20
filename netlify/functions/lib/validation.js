@@ -2,6 +2,7 @@ import { HttpError } from "./http.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USERNAME_RE = /^[a-z0-9][a-z0-9._]{1,28}[a-z0-9]$/;
 
 export function invalid(message) {
   return new HttpError(422, "VALIDATION_ERROR", message);
@@ -13,6 +14,15 @@ export function isUuid(value) {
 
 export function isEmail(value) {
   return typeof value === "string" && value.length <= 320 && EMAIL_RE.test(value.trim());
+}
+
+/** Usernames are stored lowercase: 3-30 chars, letters/digits/dots/underscores. */
+export function normalizeUsername(value) {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+export function isUsername(value) {
+  return typeof value === "string" && USERNAME_RE.test(value);
 }
 
 export function requiredString(value, label, { min = 1, max = 255 } = {}) {

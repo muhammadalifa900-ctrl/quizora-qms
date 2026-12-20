@@ -15,6 +15,7 @@ export function createApp() {
 
   // ---------------------------------------------------------------- public
   router.add("GET", "/api/config", configHandler.getConfig, { public: true });
+  router.add("POST", "/api/login", authHandler.login, { public: true });
   router.add("POST", "/api/register", authHandler.register, { public: true });
 
   // ---------------------------------------------------------------- profile

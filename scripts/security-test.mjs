@@ -183,32 +183,91 @@ async function main() {
   check("API responses are marked Cache-Control: no-store", (apiCfg.headers?.get("cache-control") || "").includes("no-store"));
 
   // ================================================================== 1b. Public registration
-  section("Public participant registration");
+  section("Public participant registration & username/email login");
   const regEmail = `qms.reg.${runId}@example.com`;
+  const regUsername = `qms.reg.${runId}`;
   const regPass = `Reg#${runId}Pass1!`;
   const reg = await api("", "POST", "/api/register", {
     email: regEmail,
     password: regPass,
     full_name: "Security Registrant",
+    username: regUsername,
     role: "admin",
   });
   registeredUserId = r(reg).user?.id || "";
-  check("POST /api/register creates a participant account (201, confirmed)", reg.status === 201 && r(reg).ok === true && r(reg).user?.email === regEmail, info(reg));
+  check(
+    "POST /api/register creates a participant account (201, confirmed, username)",
+    reg.status === 201 && r(reg).ok === true && r(reg).user?.email === regEmail && r(reg).user?.username === regUsername,
+    info(reg)
+  );
   const regLogin = await signInWithPassword(sb, anonKey, regEmail, regPass);
   check("Newly registered participant can sign in immediately", regLogin.ok && !!regLogin.data?.access_token, regLogin.ok ? "ok" : regLogin.error);
   if (regLogin.ok) {
     regToken = regLogin.data.access_token;
     const regProfile = await api(regLogin.data.access_token, "GET", "/api/profile");
     check(
-      "Registered profile always has role 'user' (client-supplied role ignored)",
-      regProfile.status === 200 && r(regProfile).profile?.role === "user" && r(regProfile).profile?.full_name === "Security Registrant",
+      "Registered profile always has role 'user' and shows the chosen username",
+      regProfile.status === 200 && r(regProfile).profile?.role === "user" && r(regProfile).profile?.full_name === "Security Registrant" && r(regProfile).profile?.username === regUsername,
       info(regProfile)
     );
   }
-  const regDup = await api("", "POST", "/api/register", { email: regEmail.toUpperCase(), password: regPass, full_name: "Duplicate User" });
+
+  const regNoUsername = await api("", "POST", "/api/register", {
+    email: `qms.reg.nouser.${runId}@example.com`,
+    password: regPass,
+    full_name: "No Username",
+  });
+  check("POST /api/register without username -> 422", regNoUsername.status === 422, info(regNoUsername));
+  const regBadUsername = await api("", "POST", "/api/register", {
+    email: `qms.reg.baduser.${runId}@example.com`,
+    password: regPass,
+    full_name: "Bad Username",
+    username: "bad username!",
+  });
+  check("POST /api/register with invalid username -> 422", regBadUsername.status === 422, info(regBadUsername));
+
+  const loginByUsername = await api("", "POST", "/api/login", { identifier: regUsername.toUpperCase(), password: regPass });
+  check(
+    "POST /api/login accepts username (case-insensitive) and returns a working session",
+    loginByUsername.status === 200 && !!r(loginByUsername).session?.access_token,
+    info(loginByUsername) + " code/body=" + String(loginByUsername.text || "").slice(0, 160)
+  );
+  if (loginByUsername.status === 200) {
+    const me = await api(r(loginByUsername).session.access_token, "GET", "/api/profile");
+    check("Username login session maps to the registered participant", me.status === 200 && r(me).profile?.id === registeredUserId && r(me).profile?.username === regUsername, info(me));
+  }
+  const loginByEmail = await api("", "POST", "/api/login", { identifier: regEmail.toUpperCase(), password: regPass });
+  check("POST /api/login still accepts email", loginByEmail.status === 200 && !!r(loginByEmail).session?.access_token, info(loginByEmail));
+  const loginLegacy = await api("", "POST", "/api/login", { identifier: userAEmail, password: testPassword });
+  check("POST /api/login accepts email for legacy accounts without a username", loginLegacy.status === 200 && !!r(loginLegacy).session?.access_token, info(loginLegacy));
+  const loginWrongPass = await api("", "POST", "/api/login", { identifier: regUsername, password: `${regPass}wrong` });
+  check("POST /api/login with wrong password -> 401 INVALID_CREDENTIALS", loginWrongPass.status === 401 && code(loginWrongPass) === "INVALID_CREDENTIALS", info(loginWrongPass));
+  const loginUnknown = await api("", "POST", "/api/login", { identifier: `unknown.${runId}`, password: regPass });
+  check("POST /api/login with unknown username -> 401 INVALID_CREDENTIALS", loginUnknown.status === 401 && code(loginUnknown) === "INVALID_CREDENTIALS", info(loginUnknown));
+  const loginEmpty = await api("", "POST", "/api/login", { identifier: "", password: regPass });
+  check("POST /api/login without identifier -> 422", loginEmpty.status === 422, info(loginEmpty));
+
+  const regDupUsername = await api("", "POST", "/api/register", {
+    email: `qms.reg.dupuser.${runId}@example.com`,
+    password: regPass,
+    full_name: "Duplicate Username",
+    username: regUsername.toUpperCase(),
+  });
+  check("Duplicate username (case-insensitive) -> 409 USERNAME_TAKEN", regDupUsername.status === 409 && code(regDupUsername) === "USERNAME_TAKEN", info(regDupUsername));
+  const regDup = await api("", "POST", "/api/register", { email: regEmail.toUpperCase(), password: regPass, full_name: "Duplicate User", username: `dup.${runId}` });
   check("Duplicate registration -> 409 EMAIL_TAKEN", regDup.status === 409 && code(regDup) === "EMAIL_TAKEN", info(regDup));
-  const regWeak = await api("", "POST", "/api/register", { email: `qms.reg.weak.${runId}@example.com`, password: "short", full_name: "Weak Password" });
+  const regWeak = await api("", "POST", "/api/register", { email: `qms.reg.weak.${runId}@example.com`, password: "short", full_name: "Weak Password", username: `weak.${runId}` });
   check("Weak registration password -> 422", regWeak.status === 422, info(regWeak));
+
+  if (regToken) {
+    const hijackUsername = await sbAs(regToken, "PATCH", `profiles?id=eq.${registeredUserId}`, { username: "hijacked.name" }, { Prefer: "return=representation" });
+    const profileAfterHijack = r(await api(regToken, "GET", "/api/profile")).profile;
+    check(
+      "Direct PostgREST PATCH cannot change profile username (column grant + RLS)",
+      !hijackUsername.ok && profileAfterHijack?.username === regUsername,
+      `${info(hijackUsername)} username=${profileAfterHijack?.username}`
+    );
+  }
 
   // ================================================================== 2. Authentication required
   section("Authentication enforcement");

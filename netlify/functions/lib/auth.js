@@ -81,7 +81,7 @@ export async function authenticate(req, env, supabase) {
   }
 
   const profile = await supabase.selectOne("profiles", {
-    select: "id,email,full_name,role,created_at,updated_at",
+    select: "id,email,full_name,username,role,created_at,updated_at",
     id: eq(user.id),
   });
   if (!profile) {

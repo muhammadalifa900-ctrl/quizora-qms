@@ -25,6 +25,10 @@ const registerForm = $("#registerForm");
 const alertBox = $("#authAlert");
 const loginSubmit = $("#loginSubmit");
 const registerSubmit = $("#registerSubmit");
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USERNAME_RE = /^[a-z0-9][a-z0-9._]{1,28}[a-z0-9]$/;
+const USERNAME_ERROR =
+  "Username 3–30 karakter: huruf kecil, angka, titik, atau garis bawah, serta diawali dan diakhiri huruf/angka.";
 
 let activeTab = "login";
 
@@ -52,7 +56,7 @@ function setTab(tab, { focus = false } = {}) {
     ? "Masuk untuk melanjutkan ke dashboard Anda."
     : "Daftar sekali, lalu langsung ikuti sesi quiz yang tersedia.";
   clearAlert();
-  const firstField = isLogin ? $("#loginEmail") : $("#registerName");
+  const firstField = isLogin ? $("#loginIdentifier") : $("#registerName");
   if (focus) firstField.focus();
 }
 
@@ -82,20 +86,24 @@ $$("[data-toggle-password]").forEach((button) => {
 tabLogin.addEventListener("click", () => setTab("login", { focus: true }));
 tabRegister.addEventListener("click", () => setTab("register", { focus: true }));
 
-/* Login */
+/* Login — accepts username or email */
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   clearAlert();
-  const email = $("#loginEmail").value.trim();
+  const identifier = $("#loginIdentifier").value.trim();
   const password = $("#loginPassword").value;
 
-  if (!email) return showAlert("error", "Email wajib diisi.");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showAlert("error", "Format email tidak valid.");
+  if (!identifier) return showAlert("error", "Username atau email wajib diisi.");
+  if (identifier.includes("@")) {
+    if (!EMAIL_RE.test(identifier)) return showAlert("error", "Format email tidak valid.");
+  } else if (!USERNAME_RE.test(identifier.toLowerCase())) {
+    return showAlert("error", USERNAME_ERROR);
+  }
   if (!password) return showAlert("error", "Kata sandi wajib diisi.");
 
   setButtonLoading(loginSubmit, true, "Memverifikasi...");
   try {
-    await signIn(email, password);
+    await signIn(identifier, password);
     const ok = await goToDashboard();
     if (!ok) {
       clearSession();
@@ -108,46 +116,50 @@ loginForm.addEventListener("submit", async (event) => {
   }
 });
 
-/* Register */
+/* Register — email is still required, plus a self-chosen username */
 registerForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   clearAlert();
   const fullName = $("#registerName").value.trim();
+  const username = $("#registerUsername").value.trim().toLowerCase();
   const email = $("#registerEmail").value.trim();
   const password = $("#registerPassword").value;
   const confirm = $("#registerConfirm").value;
 
   if (fullName.length < 2) return showAlert("error", "Nama lengkap minimal 2 karakter.");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showAlert("error", "Format email tidak valid.");
+  if (!username) return showAlert("error", "Username wajib diisi.");
+  if (!USERNAME_RE.test(username)) return showAlert("error", USERNAME_ERROR);
+  if (!EMAIL_RE.test(email)) return showAlert("error", "Format email tidak valid.");
   if (password.length < 8) return showAlert("error", "Kata sandi minimal 8 karakter.");
   if (password !== confirm) return showAlert("error", "Konfirmasi kata sandi tidak cocok.");
 
   setButtonLoading(registerSubmit, true, "Membuat akun...");
   try {
-    const result = await signUp({ email, password, fullName });
+    const result = await signUp({ email, password, fullName, username });
     if (result.session) {
       const ok = await goToDashboard();
       if (!ok) {
         clearSession();
         setTab("login");
+        $("#loginIdentifier").value = username;
         showAlert("success", "Akun berhasil dibuat. Silakan masuk.");
-        $("#loginEmail").value = email;
       }
       return;
     }
     registerForm.reset();
     setTab("login");
-    $("#loginEmail").value = email;
-    showAlert(
-      "success",
-      "Akun berhasil dibuat. Silakan periksa email Anda untuk verifikasi, lalu masuk menggunakan email dan kata sandi Anda."
-    );
+    $("#loginIdentifier").value = username;
+    showAlert("success", "Akun berhasil dibuat. Silakan masuk menggunakan username dan kata sandi Anda.");
     $("#loginPassword").focus();
   } catch (err) {
     if (err instanceof ApiError && err.code === "EMAIL_TAKEN") {
       setTab("login");
-      $("#loginEmail").value = email;
+      $("#loginIdentifier").value = email;
       showAlert("error", err.message);
+    } else if (err instanceof ApiError && err.code === "USERNAME_TAKEN") {
+      showAlert("error", err.message);
+      $("#registerUsername").focus();
+      $("#registerUsername").select();
     } else {
       showAlert("error", errorMessage(err));
     }
@@ -190,6 +202,6 @@ registerForm.addEventListener("submit", async (event) => {
   } else if (reason === "loggedout") {
     showAlert("success", "Anda telah keluar dari akun.");
   } else if (activeTab === "login" && !hashError) {
-    $("#loginEmail").focus();
+    $("#loginIdentifier").focus();
   }
 })();

@@ -148,67 +148,51 @@ function authHeaders(cfg, token = "") {
   return headers;
 }
 
-function mapAuthError(data, status) {
-  const raw = String(data?.error_description || data?.msg || data?.message || data?.error || "").toLowerCase();
-  if (raw.includes("invalid login credentials") || raw.includes("invalid_grant")) {
-    return new ApiError(status, "INVALID_CREDENTIALS", "Email atau kata sandi salah.");
-  }
-  if (raw.includes("email not confirmed")) {
-    return new ApiError(status, "EMAIL_NOT_CONFIRMED", "Email belum diverifikasi. Silakan periksa kotak masuk email Anda.");
-  }
-  if (raw.includes("already registered") || raw.includes("already exists") || raw.includes("user_already_exists")) {
-    return new ApiError(status, "EMAIL_TAKEN", "Email sudah terdaftar. Silakan masuk.");
-  }
-  if (raw.includes("password") && (raw.includes("at least") || raw.includes("length") || raw.includes("weak"))) {
-    return new ApiError(status, "WEAK_PASSWORD", "Kata sandi terlalu lemah. Gunakan minimal 8 karakter.");
-  }
-  if (raw.includes("rate limit") || raw.includes("too many") || status === 429) {
-    return new ApiError(429, "RATE_LIMITED", "Terlalu banyak percobaan. Coba lagi beberapa saat lagi.");
-  }
-  if (raw.includes("unable to validate email") || raw.includes("invalid email") || raw.includes("email address")) {
-    return new ApiError(status, "INVALID_EMAIL", "Format email tidak valid.");
-  }
-  return new ApiError(status >= 400 ? status : 400, "AUTH_ERROR", "Permintaan autentikasi gagal. Coba lagi.");
-}
-
-async function authRequest(path, body, token = "") {
-  const cfg = await getConfig();
+/**
+ * POST /api/login  { identifier, password }
+ * identifier may be the account's username or email. The server resolves
+ * usernames and verifies credentials with Supabase Auth, returning the session.
+ */
+export async function signIn(identifier, password) {
   let res;
   try {
-    res = await fetch(`${cfg.supabaseUrl}/auth/v1${path}`, {
+    res = await fetch("/api/login", {
       method: "POST",
-      headers: authHeaders(cfg, token),
-      body: JSON.stringify(body),
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ identifier: identifier.trim(), password }),
     });
   } catch {
     throw new ApiError(0, "NETWORK", "Tidak dapat terhubung ke layanan autentikasi. Periksa koneksi internet Anda.");
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw mapAuthError(data, res.status);
-  return data;
-}
-
-/** POST /auth/v1/token?grant_type=password */
-export async function signIn(email, password) {
-  const data = await authRequest("/token?grant_type=password", { email: email.trim(), password });
-  if (!data?.access_token) throw new ApiError(500, "AUTH_ERROR", "Respons autentikasi tidak valid.");
-  const session = sessionFromTokenPayload(data);
+  if (!res.ok) {
+    const err = data?.error || {};
+    throw new ApiError(res.status, err.code || "AUTH_ERROR", err.message || "Permintaan autentikasi gagal. Coba lagi.");
+  }
+  if (!data?.session?.access_token) throw new ApiError(500, "AUTH_ERROR", "Respons autentikasi tidak valid.");
+  const session = sessionFromTokenPayload(data.session);
   storeSession(session);
   return session;
 }
 
 /**
- * POST /api/register (server-side, creates a confirmed participant account)
- * followed by /auth/v1/token?grant_type=password to open a session.
+ * POST /api/register (server-side, creates a confirmed participant account;
+ * email remains required and the participant chooses a unique username)
+ * followed by POST /api/login to open a session.
  * Returns { needsConfirmation: boolean, session: object|null }.
  */
-export async function signUp({ email, password, fullName }) {
+export async function signUp({ email, password, fullName, username }) {
   let res;
   try {
     res = await fetch("/api/register", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ email: email.trim(), password, full_name: fullName.trim() }),
+      body: JSON.stringify({
+        email: email.trim(),
+        password,
+        full_name: fullName.trim(),
+        username: username.trim().toLowerCase(),
+      }),
     });
   } catch {
     throw new ApiError(0, "NETWORK", "Tidak dapat terhubung ke server. Periksa koneksi internet Anda.");
@@ -219,13 +203,15 @@ export async function signUp({ email, password, fullName }) {
     const fallback =
       code === "EMAIL_TAKEN"
         ? "Email sudah terdaftar. Silakan masuk."
-        : code === "RATE_LIMITED"
-          ? "Terlalu banyak percobaan. Coba lagi beberapa saat lagi."
-          : "Pendaftaran gagal. Coba lagi.";
+        : code === "USERNAME_TAKEN"
+          ? "Username sudah dipakai. Silakan pilih username lain."
+          : code === "RATE_LIMITED"
+            ? "Terlalu banyak percobaan. Coba lagi beberapa saat lagi."
+            : "Pendaftaran gagal. Coba lagi.";
     throw new ApiError(res.status, code, data?.error?.message || fallback);
   }
   try {
-    const session = await signIn(email, password);
+    const session = await signIn(username, password);
     return { needsConfirmation: false, session };
   } catch {
     // Account was created; if auto sign-in fails for any reason the user can log in manually.
