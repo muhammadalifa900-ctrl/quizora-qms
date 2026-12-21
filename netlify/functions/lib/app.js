@@ -9,6 +9,7 @@ import * as sessionsHandler from "./handlers/sessions.js";
 import * as attemptsHandler from "./handlers/attempts.js";
 import * as resultsHandler from "./handlers/results.js";
 import * as safetyHandler from "./handlers/safety.js";
+import * as secretWordsHandler from "./handlers/secret-words.js";
 
 export function createApp() {
   const router = new Router();
@@ -60,6 +61,20 @@ export function createApp() {
   router.add("POST", "/api/safety/share/stop", safetyHandler.stopShare);
   router.add("POST", "/api/safety/checkin", safetyHandler.checkin);
   router.add("GET", "/api/safety/overview", safetyHandler.getSafetyOverview, { admin: true });
+
+  // ---------------------------------------------------------------- secret words
+  // Participant: shared bank, revealed letter boxes, rewards and sentence guess.
+  router.add("GET", "/api/secret-words/me", secretWordsHandler.getMyState);
+  router.add("POST", "/api/secret-words/rewards/:id/claim", secretWordsHandler.claimReward);
+  router.add("POST", "/api/secret-words/guess", secretWordsHandler.guessSentence);
+
+  // Admin: groups, secret sentences and admin-assigned members.
+  router.add("GET", "/api/secret-words/groups", secretWordsHandler.listGroups, { admin: true });
+  router.add("POST", "/api/secret-words/groups", secretWordsHandler.createGroup, { admin: true });
+  router.add("PUT", "/api/secret-words/groups/:id", secretWordsHandler.updateGroup, { admin: true });
+  router.add("DELETE", "/api/secret-words/groups/:id", secretWordsHandler.deleteGroup, { admin: true });
+  router.add("POST", "/api/secret-words/groups/:id/members", secretWordsHandler.addMember, { admin: true });
+  router.add("DELETE", "/api/secret-words/groups/:id/members/:userId", secretWordsHandler.removeMember, { admin: true });
 
   return (req, context) => router.handle(req, context);
 }

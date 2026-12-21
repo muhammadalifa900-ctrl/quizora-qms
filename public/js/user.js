@@ -28,6 +28,7 @@ import {
 } from "./ui.js";
 import { icon } from "./icons.js";
 import { renderSafetyView, cleanupSafetyView, stopSafetyTracker } from "./user-safety.js";
+import { renderSecretWordsView, cleanupSecretWordsView } from "./user-secret-words.js";
 
 /* ------------------------------------------------------------------ State */
 let profile = null;
@@ -49,6 +50,11 @@ const VIEW_META = {
   results: { title: "Hasil Saya", sub: "Riwayat percobaan quiz yang pernah Anda kerjakan", view: "view-results" },
   resultDetail: { title: "Rincian Hasil", sub: "Skor dan rincian jawaban Anda", view: "view-result-detail" },
   safety: { title: "Safety Check-in", sub: "Berbagi lokasi sukarela dan kabar aman ke panitia", view: "view-safety" },
+  "secret-words": {
+    title: "Secret Words",
+    sub: "Bank huruf bersama, posisi terbuka, dan tebakan kalimat rahasia grup",
+    view: "view-secret-words",
+  },
 };
 
 function serverNow() {
@@ -92,6 +98,7 @@ function parseHash() {
   const segments = pathPart.split("/").filter(Boolean).map((s) => decodeURIComponent(s));
   if (!segments.length || segments[0] === "dashboard") return { name: "dashboard", key: "dashboard" };
   if (segments[0] === "safety") return { name: "safety", key: "safety" };
+  if (segments[0] === "secret-words") return { name: "secret-words", key: "secret-words" };
   if (segments[0] === "results") {
     if (segments[1]) return { name: "resultDetail", id: segments[1], key: `results/${segments[1]}` };
     return { name: "results", key: "results" };
@@ -798,6 +805,7 @@ async function handleRoute() {
     }
     stopDashTicker();
     cleanupSafetyView();
+    cleanupSecretWordsView();
     const meta = VIEW_META[route.name];
     const container = document.getElementById(meta.view);
     setActiveNav(route.name);
@@ -809,6 +817,7 @@ async function handleRoute() {
 
     if (route.name === "dashboard") await renderDashboard(container);
     else if (route.name === "safety") await renderSafetyView(container);
+    else if (route.name === "secret-words") await renderSecretWordsView(container);
     else if (route.name === "results") await renderHistory(container);
     else await renderResultDetailView(container, route.id);
   } catch (err) {

@@ -16,6 +16,7 @@ A full-stack Quiz Management System for running timed online quizzes: an admin d
 - Session management: create sessions (manual or scheduled with open/close times), open/close/cancel, live status display, participant list with attempt state and results.
 - Results per session/participant with score, correct count, status, and timestamps.
 - Safety Peserta: participant check-ins (`Aman` / `Butuh Bantuan`), opt-in location sharing state, stale (> 5 min) indicator, last location/accuracy, Google Maps links, filters, search, and 20-second auto-refresh.
+- Secret Words: create groups with a secret sentence, assign existing participant accounts (one group per participant), edit the sentence only while the group has no activity, and monitor the shared letter bank, revealed positions, rewards, winners, and members.
 
 **Participant**
 - Self-registration with email (required) plus a self-chosen unique username; sign in with either username or email.
@@ -23,6 +24,7 @@ A full-stack Quiz Management System for running timed online quizzes: an admin d
 - Timed quiz page with countdown, autosave per answer batch, autosave/reload restore from the server, submit with confirmation, and automatic expiry handling.
 - Result view with score and per-question review after submission.
 - Safety Check-in: explicit consent before any location is collected, 30/60/120/240/480-minute sharing windows, automatic ~30-second location updates while the page is open, one-tap stop (coordinates deleted immediately), manual `Saya Aman` / `Butuh Bantuan` check-in without location, and a WhatsApp live-location guide.
+- Secret Words: every completed quiz grants one pending reward for the participant's group (claimable on the quiz end screen or the Secret Words page). Claiming a reward either adds a random letter from the secret sentence to the group's shared **Bank Huruf**, or reveals one unrevealed position of a letter already in that bank. The hidden sentence is shown as letter boxes (spaces/punctuation visible). Members can guess the full sentence at any time — wrong guesses have no penalty (rate-limited); a correct guess (case/space-insensitive) wins the group, reveals the sentence to every member, and voids pending rewards.
 
 **Security**
 - Participants can only read their own attempts/results; admin routes return `403` for participants and `401` for unauthenticated requests.
@@ -32,6 +34,7 @@ A full-stack Quiz Management System for running timed online quizzes: an admin d
 - Usernames are lowercase, case-insensitively unique, set once at registration, and immutable from the browser (authenticated users are only granted `UPDATE` on `full_name`). `POST /api/login` resolves usernames server-side without exposing account emails and returns generic credential errors.
 - Rate limiting is stored in PostgreSQL (`public.rate_limits` + `check_rate_limit` RPC), so limits hold across serverless instances.
 - Safety data is consent-first and privacy-minimal: no share without server-side `consent: true`, no location history, coordinates cleared on stop/expiry, admin-only overview, no direct table/RPC access for browsers, and automatic 24-hour retention purge.
+- Secret Words tables and RPCs are RLS-enabled with all privileges revoked from `public`, `anon`, and `authenticated`; only the server-side `service_role` can use them after RBAC checks. Reward claiming is server-authoritative and race-safe (group+reward row locks, one reward per attempt, claim-once), and a DB trigger locks the secret sentence once a group has any reward, bank letter, revealed position, or win.
 - Strict security headers and CSP configured in `netlify.toml`; `Permissions-Policy` allows geolocation only for self (`geolocation=(self)`).
 
 ## Project Structure
@@ -49,16 +52,16 @@ netlify/functions/
     app.js, router.js         Route table and dispatch + RBAC
     auth.js, supabase.js      Token verification, PostgREST helpers
     rate-limit.js             DB-backed fixed-window limiter
-    handlers/                 Route handlers (auth, quizzes, sessions, attempts, results, profile, dashboard, config, safety)
+    handlers/                 Route handlers (auth, quizzes, sessions, attempts, results, profile, dashboard, config, safety, secret-words)
 supabase/
-  migrations/                 SQL migrations (schema, functions, RLS, rate limits, safety, usernames)
+  migrations/                 SQL migrations (schema, functions, RLS, rate limits, safety, usernames, secret words)
   seed.sql                    Demo seed (published quiz + 2 sessions)
 scripts/
   db-apply.mjs                Runner for migrations / seed (uses pg + SUPABASE_DB_URL)
   bootstrap-admin.mjs         Creates/promotes the admin account
   seed-demo.mjs               Applies demo seed and publishes its quiz
   local-server.mjs            Local HTTP server for dev/tests (in-process API + static public/)
-  security-test.mjs           Automated security test suite (155 checks, including usernames/login and safety/consent/RLS)
+  security-test.mjs           Automated security test suite (255 checks, including usernames/login, safety and Secret Words)
   load-test.mjs               Real concurrent load + consistency + race test (20 VUs, includes safety flow)
 docs/
   SAFETY_GUIDE.md             Indonesian committee & participant guide (Quizora + WhatsApp live location)
@@ -149,16 +152,17 @@ The project builds with no build command and publishes `public/`; functions live
 Start the local server (`npm run serve:local`) or point `BASE_URL` at the deployed site, then:
 
 ```bash
-npm run security-test   # 155 checks: auth/username login, RBAC, IDOR, RLS, answer-key secrecy, grading, session lifecycle, safety consent/privacy/expiry, rate limiting
+npm run security-test   # 255 checks: auth/username login, RBAC, IDOR, RLS, answer-key secrecy, grading, session lifecycle, safety consent/privacy/expiry, Secret Words rewards/reveals/win/lock, rate limiting
 npm run load-test       # 20 concurrent virtual users, quiz + safety flows, consistency checks, race-condition tests
 ```
 
 Both scripts create their own fixtures (users, quiz, session) and clean them up afterwards unless `SECURITY_TEST_KEEP=1` / `LOAD_TEST_KEEP=1` is set. `load-test` writes measured results to `load-test-results.json` (gitignored).
 
-Latest verified results (2026-12-20, deploy `6b2734efabb0f3d0266ea7da`):
+Latest verified results (2026-12-21, deploy `6b274565011975b53b9cf0db`):
 
-- Security test: **155/155 passed** against both `http://localhost:8888` and `https://quizora-qms.netlify.app`.
-- Load test: **20/20 virtual users completed**, 0/260 failed requests, 13/13 consistency checks passed, 3/3 race checks passed, on both local and deployed targets.
+- Security test: **255/255 passed** against both `http://localhost:8888` and `https://quizora-qms.netlify.app` (adds 100 Secret Words checks for admin groups/members, reward grants/idempotency, letter & position claims, shared bank/reveals, guessing, win reveal, sentence lock, removal cleanup, IDOR and direct PostgREST/RPC denial).
+- Secret Words UI smoke test (in-app browser, local): **11/11 passed** for admin group create/edit/delete/member assignment and participant hidden-box view, wrong guess (no penalty), normalized correct guess win/reveal, and admin winner/lock display.
+- Load test (2026-12-20, deploy `6b2734efabb0f3d0266ea7da`): **20/20 virtual users completed**, 0/260 failed requests, 13/13 consistency checks passed, 3/3 race checks passed, on both local and deployed targets.
 - Auth UI smoke test (headless Edge, local and deployed): **10/10 passed** for registration with username + email, duplicate-username handling, username login, email login, and wrong-password feedback.
 - Safety UI smoke test (headless Edge + mocked GPS, local): **14/14 passed** for participant share/stop/check-in and admin overview/maps/cleanup flows.
 - Live load phase: 17.99 s, 14.45 req/s; p50 1151 ms, p95 2031 ms, p99 2394 ms, max 2667 ms.

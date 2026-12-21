@@ -8,6 +8,7 @@ import {
 } from "../quiz-utils.js";
 import { requiredUuid, invalid } from "../validation.js";
 import { rateLimit, rateLimitKey } from "../rate-limit.js";
+import { loadAttemptRewardInfo } from "../secret-words.js";
 
 const RPC_STATUS = {
   ATTEMPT_NOT_FOUND: 404,
@@ -139,11 +140,17 @@ export async function getAttempt(ctx) {
     };
   }
 
+  const secretWords =
+    attempt.status === "submitted"
+      ? await loadAttemptRewardInfo(ctx.supabase, attempt.id, ctx.profile.id)
+      : null;
+
   return {
     body: {
       attempt: attemptInfo,
       session: sessionInfo,
       result: buildResultPayload(session, attempt, { isAdmin }),
+      secret_words: secretWords,
     },
   };
 }
@@ -207,6 +214,7 @@ export async function submitAttempt(ctx) {
   });
 
   const released = isResultReleased(session, { status: "submitted" });
+  const secretWords = await loadAttemptRewardInfo(ctx.supabase, result.attempt_id, ctx.profile.id);
   return {
     body: {
       ok: true,
@@ -223,6 +231,7 @@ export async function submitAttempt(ctx) {
           }
         : null,
       message: released ? "Jawaban berhasil dikumpulkan." : unreleasedMessage(session),
+      secret_words: secretWords,
     },
   };
 }

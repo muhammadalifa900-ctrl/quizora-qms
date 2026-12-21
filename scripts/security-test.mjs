@@ -75,6 +75,7 @@ const sessionIds = [];
 let s1Id = "";
 let s2Id = "";
 let s3Id = "";
+const secretGroupIds = [];
 let completed = false;
 
 async function main() {
@@ -289,6 +290,14 @@ async function main() {
   check("POST /api/safety/share/start without token -> 401", noAuthSafetyStart.status === 401, info(noAuthSafetyStart));
   const noAuthSafetyOverview = await api("", "GET", "/api/safety/overview");
   check("GET /api/safety/overview without token -> 401", noAuthSafetyOverview.status === 401, info(noAuthSafetyOverview));
+  const noAuthSwMe = await api("", "GET", "/api/secret-words/me");
+  check("GET /api/secret-words/me without token -> 401", noAuthSwMe.status === 401, info(noAuthSwMe));
+  const noAuthSwClaim = await api("", "POST", `/api/secret-words/rewards/${RANDOM_UUID}/claim`, { choice: "letter" });
+  check("POST /api/secret-words/rewards/:id/claim without token -> 401", noAuthSwClaim.status === 401, info(noAuthSwClaim));
+  const noAuthSwGuess = await api("", "POST", "/api/secret-words/guess", { guess: "tes" });
+  check("POST /api/secret-words/guess without token -> 401", noAuthSwGuess.status === 401, info(noAuthSwGuess));
+  const noAuthSwGroups = await api("", "GET", "/api/secret-words/groups");
+  check("GET /api/secret-words/groups without token -> 401", noAuthSwGroups.status === 401, info(noAuthSwGroups));
 
   // ================================================================== 3. RBAC: users blocked from admin API
   section("RBAC — participant blocked from admin endpoints");
@@ -308,6 +317,12 @@ async function main() {
     ["PATCH", `/api/sessions/${s1Id}/close`],
     ["PATCH", `/api/sessions/${s1Id}/cancel`],
     ["GET", "/api/safety/overview"],
+    ["GET", "/api/secret-words/groups"],
+    ["POST", "/api/secret-words/groups"],
+    ["PUT", `/api/secret-words/groups/${RANDOM_UUID}`],
+    ["DELETE", `/api/secret-words/groups/${RANDOM_UUID}`],
+    ["POST", `/api/secret-words/groups/${RANDOM_UUID}/members`],
+    ["DELETE", `/api/secret-words/groups/${RANDOM_UUID}/members/${userAId}`],
   ];
   for (const [method, path] of adminEndpoints) {
     const res = await api(tokenA, method, path, method === "GET" || method === "DELETE" ? undefined : { title: "x" });
@@ -673,6 +688,494 @@ async function main() {
     check("Safety 429 response includes Retry-After header", Boolean(retryAfter), `retry-after=${retryAfter}`);
   }
 
+  // ================================================================== 7b. Secret Words
+  section("Secret Words — groups, rewards, shared bank, reveals, guesses & win");
+  {
+    const secretSentence = "Ilmu tanpa amal adalah pohon tanpa buah";
+    const adminId = r(await api(adminToken, "GET", "/api/profile")).profile?.id || "";
+
+    // Admin creation validations
+    const badName = await api(adminToken, "POST", "/api/secret-words/groups", { name: "", secret_sentence: secretSentence });
+    check("Admin create group with empty name -> 422", badName.status === 422, info(badName));
+    const shortSentence = await api(adminToken, "POST", "/api/secret-words/groups", { name: "Grup Pendek", secret_sentence: "ab" });
+    check("Admin create group with fewer than 3 letters -> 422", shortSentence.status === 422, info(shortSentence));
+    const noSentence = await api(adminToken, "POST", "/api/secret-words/groups", { name: "Grup Kosong" });
+    check("Admin create group without secret sentence -> 422", noSentence.status === 422, info(noSentence));
+
+    const created1 = await api(adminToken, "POST", "/api/secret-words/groups", {
+      name: `[SECURITY TEST ${runId}] Grup Utama`,
+      secret_sentence: `  ${secretSentence.replace(/ /g, "   ")}  `,
+    });
+    const group1Id = r(created1).group?.id || "";
+    if (group1Id) secretGroupIds.push(group1Id);
+    check(
+      "Admin creates Secret Words group with normalized secret sentence (201)",
+      created1.status === 201 && !!group1Id && r(created1).group.secret_sentence === secretSentence,
+      info(created1)
+    );
+    const group1Name = r(created1).group?.name || "";
+
+    const created2 = await api(adminToken, "POST", "/api/secret-words/groups", {
+      name: `[SECURITY TEST ${runId}] Grup Posisi`,
+      secret_sentence: "Kalimat sementara untuk uji",
+    });
+    const group2Id = r(created2).group?.id || "";
+    if (group2Id) secretGroupIds.push(group2Id);
+    check("Admin creates second Secret Words group (201)", created2.status === 201 && !!group2Id, info(created2));
+    const edited2 = await api(adminToken, "PUT", `/api/secret-words/groups/${group2Id}`, {
+      name: `[SECURITY TEST ${runId}] Grup Posisi A`,
+      secret_sentence: "  A   A A ",
+    });
+    check(
+      "Inactive group sentence & name can be edited before any activity",
+      edited2.status === 200 && r(edited2).group?.secret_sentence === "A A A",
+      info(edited2)
+    );
+
+    const created3 = await api(adminToken, "POST", "/api/secret-words/groups", {
+      name: `[SECURITY TEST ${runId}] Grup Hapus`,
+      secret_sentence: "Sementara saja",
+    });
+    const group3Id = r(created3).group?.id || "";
+    if (group3Id) secretGroupIds.push(group3Id);
+    const deleted3 = await api(adminToken, "DELETE", `/api/secret-words/groups/${group3Id}`);
+    check("Admin deletes an unused group (200)", deleted3.status === 200 && r(deleted3).ok === true, info(deleted3));
+
+    // Membership
+    const addA = await api(adminToken, "POST", `/api/secret-words/groups/${group1Id}/members`, { user_id: userAId });
+    check("Admin adds participant A to group 1 (201)", addA.status === 201 && r(addA).member?.user_id === userAId, info(addA));
+    const addADup = await api(adminToken, "POST", `/api/secret-words/groups/${group1Id}/members`, { user_id: userAId });
+    check("Adding the same member again -> 409 ALREADY_MEMBER", addADup.status === 409 && code(addADup) === "ALREADY_MEMBER", info(addADup));
+    const addAdmin = await api(adminToken, "POST", `/api/secret-words/groups/${group1Id}/members`, { user_id: adminId });
+    check("Admin account cannot be added as participant member -> 404", addAdmin.status === 404, info(addAdmin));
+    const addB = await api(adminToken, "POST", `/api/secret-words/groups/${group1Id}/members`, { user_id: userBId });
+    check("Admin adds participant B to group 1 (201)", addB.status === 201 && r(addB).member?.user_id === userBId, info(addB));
+    const addReg2 = await api(adminToken, "POST", `/api/secret-words/groups/${group2Id}/members`, { user_id: registeredUserId });
+    check("Admin adds registrant to group 2 (201)", addReg2.status === 201, info(addReg2));
+    const addReg1 = await api(adminToken, "POST", `/api/secret-words/groups/${group1Id}/members`, { user_id: registeredUserId });
+    check("Participant can belong to only one group -> 409 ALREADY_IN_GROUP", addReg1.status === 409 && code(addReg1) === "ALREADY_IN_GROUP", info(addReg1));
+
+    // Participant view before activity: hidden sentence, no leaked chars
+    const meA0 = await api(tokenA, "GET", "/api/secret-words/me");
+    const meA0Data = r(meA0);
+    const meA0Letters = (meA0Data.tokens || []).filter((t) => t.type === "letter");
+    check(
+      "GET /api/secret-words/me: active group hides sentence and all letter chars",
+      meA0.status === 200 &&
+        meA0Data.in_group === true &&
+        meA0Data.won === false &&
+        meA0Data.group &&
+        !("secret_sentence" in meA0Data.group) &&
+        !meA0.text.includes(secretSentence) &&
+        meA0Letters.length > 0 &&
+        meA0Letters.every((t) => t.revealed === false && t.char === null),
+      info(meA0)
+    );
+    check(
+      "New group shows empty shared bank and no pending rewards",
+      meA0Data.bank?.total === 0 && meA0Data.revealed?.count === 0 && (meA0Data.pending_rewards || []).length === 0,
+      JSON.stringify({ bank: meA0Data.bank, revealed: meA0Data.revealed, pending: meA0Data.pending_rewards })
+    );
+
+    // Non-member & cross-group guess isolation
+    const adminGuess = await api(adminToken, "POST", "/api/secret-words/guess", { guess: secretSentence });
+    check("Non-member guess -> 403 NOT_IN_GROUP", adminGuess.status === 403 && code(adminGuess) === "NOT_IN_GROUP", info(adminGuess));
+    const regCrossGuess = await api(regToken, "POST", "/api/secret-words/guess", { guess: secretSentence });
+    check(
+      "Member of another group cannot win group 1 by guessing its sentence",
+      regCrossGuess.status === 200 && r(regCrossGuess).correct === false && r(regCrossGuess).state?.won === false,
+      info(regCrossGuess)
+    );
+    const wrongGuessA = await api(tokenA, "POST", "/api/secret-words/guess", { guess: "Tebakan yang pasti salah" });
+    check(
+      "Wrong guess returns correct=false with no-penalty message",
+      wrongGuessA.status === 200 && r(wrongGuessA).correct === false && /tidak|belum/i.test(r(wrongGuessA).message || ""),
+      info(wrongGuessA)
+    );
+
+    // Attempts helper + sessions
+    const completeAttempt = async (token, sessionId) => {
+      const started = await api(token, "POST", "/api/attempts/start", { session_id: sessionId });
+      const attemptId = r(started).attempt_id;
+      if (!attemptId) return { started, attemptId: "", submit: started };
+      const detail = r(await api(token, "GET", `/api/attempts/${attemptId}`));
+      const q = (detail.questions || [])[0];
+      const opt = q?.options?.[0];
+      if (q && opt) {
+        await api(token, "PUT", `/api/attempts/${attemptId}/answers`, { answers: [{ question_id: q.id, option_id: opt.id }] });
+      }
+      const submit = await api(token, "POST", `/api/attempts/${attemptId}/submit`);
+      return { started, attemptId, submit };
+    };
+
+    const swSessionA = await createOpenSession(`[SECURITY TEST ${runId}] SW A`, { maxAttempts: 1 });
+    const swSessionB = await createOpenSession(`[SECURITY TEST ${runId}] SW B`, { maxAttempts: 1 });
+    const swSessionA2 = await createOpenSession(`[SECURITY TEST ${runId}] SW A2`, { maxAttempts: 1 });
+    const swSessionPost = await createOpenSession(`[SECURITY TEST ${runId}] SW PostWin`, { maxAttempts: 1 });
+    const swSessionReg = await createOpenSession(`[SECURITY TEST ${runId}] SW Reg`, { maxAttempts: 5 });
+
+    // Attempt A -> reward on completion
+    const attA = await completeAttempt(tokenA, swSessionA);
+    const swA = r(attA.submit).secret_words || {};
+    const rewardAId = swA.reward_id || "";
+    check(
+      "Completing a quiz as group member grants a pending Secret Words reward in submit response",
+      attA.submit.status === 200 &&
+        !!rewardAId &&
+        swA.group_id === group1Id &&
+        swA.group_name === group1Name &&
+        Array.isArray(swA.bank_letters) &&
+        swA.bank_letters.length === 0,
+      info(attA.submit)
+    );
+    check("Submit response does not leak the secret sentence", !attA.submit.text.includes(secretSentence));
+    const attAInfo = await api(tokenA, "GET", `/api/attempts/${attA.attemptId}`);
+    check(
+      "GET /api/attempts/:id returns the same pending reward while claimable",
+      attAInfo.status === 200 && r(attAInfo).secret_words?.reward_id === rewardAId && !attAInfo.text.includes(secretSentence),
+      info(attAInfo)
+    );
+    const dbRewardsA = (
+      await serviceRest(sb, serviceKey, "GET", `secret_rewards?attempt_id=eq.${attA.attemptId}&select=id,status,group_id,user_id,choice`)
+    ).data || [];
+    check(
+      "Exactly one pending reward row exists for the submitted attempt",
+      dbRewardsA.length === 1 &&
+        dbRewardsA[0].id === rewardAId &&
+        dbRewardsA[0].status === "pending" &&
+        dbRewardsA[0].group_id === group1Id &&
+        dbRewardsA[0].user_id === userAId,
+      JSON.stringify(dbRewardsA)
+    );
+    await api(tokenA, "POST", `/api/attempts/${attA.attemptId}/submit`);
+    const dbRewardsA2 = (await serviceRest(sb, serviceKey, "GET", `secret_rewards?attempt_id=eq.${attA.attemptId}&select=id`)).data || [];
+    check("Resubmitting the same attempt does not create a second reward", dbRewardsA2.length === 1, JSON.stringify(dbRewardsA2));
+
+    const meA1 = r(await api(tokenA, "GET", "/api/secret-words/me"));
+    check("Pending reward appears in GET /api/secret-words/me for its owner", (meA1.pending_rewards || []).some((x) => x.id === rewardAId), JSON.stringify(meA1.pending_rewards));
+
+    const idorClaim = await api(tokenB, "POST", `/api/secret-words/rewards/${rewardAId}/claim`, { choice: "letter" });
+    check("IDOR: member B cannot claim member A's reward -> 404 REWARD_NOT_FOUND", idorClaim.status === 404 && code(idorClaim) === "REWARD_NOT_FOUND", info(idorClaim));
+    const badChoice = await api(tokenA, "POST", `/api/secret-words/rewards/${rewardAId}/claim`, { choice: "both" });
+    check("Claim with invalid choice -> 422", badChoice.status === 422, info(badChoice));
+    const posEmptyBank = await api(tokenA, "POST", `/api/secret-words/rewards/${rewardAId}/claim`, { choice: "position", letter: "A" });
+    check("Position claim with empty bank -> 422 LETTER_NOT_IN_BANK", posEmptyBank.status === 422 && code(posEmptyBank) === "LETTER_NOT_IN_BANK", info(posEmptyBank));
+
+    const claimLetterA = await api(tokenA, "POST", `/api/secret-words/rewards/${rewardAId}/claim`, { choice: "letter" });
+    const bankLetter = r(claimLetterA).claim?.letter || "";
+    const stateAfterLetterA = r(claimLetterA).state || {};
+    check(
+      "Claim 'letter' adds one random sentence letter to the shared bank",
+      claimLetterA.status === 200 &&
+        r(claimLetterA).claim?.choice === "letter" &&
+        /^[A-Z]$/.test(bankLetter) &&
+        secretSentence.toUpperCase().includes(bankLetter) &&
+        stateAfterLetterA.bank?.total === 1 &&
+        stateAfterLetterA.bank?.letters?.some((l) => l.letter === bankLetter && l.count === 1) &&
+        (stateAfterLetterA.pending_rewards || []).length === 0,
+      info(claimLetterA)
+    );
+    const dbBank = (
+      await serviceRest(sb, serviceKey, "GET", `secret_letter_bank?group_id=eq.${group1Id}&select=id,letter,source_attempt_id,awarded_by`)
+    ).data || [];
+    check(
+      "Bank row stored with source attempt and awarding user",
+      dbBank.length === 1 && dbBank[0].letter === bankLetter && dbBank[0].source_attempt_id === attA.attemptId && dbBank[0].awarded_by === userAId,
+      JSON.stringify(dbBank)
+    );
+    const dbClaimedA =
+      (await serviceRest(sb, serviceKey, "GET", `secret_rewards?id=eq.${rewardAId}&select=status,choice,letter_id,claimed_at`)).data?.[0] || {};
+    check(
+      "Reward row marked claimed with letter choice and bank link",
+      dbClaimedA.status === "claimed" && dbClaimedA.choice === "letter" && dbClaimedA.letter_id === dbBank[0]?.id && !!dbClaimedA.claimed_at,
+      JSON.stringify(dbClaimedA)
+    );
+    const claimTwice = await api(tokenA, "POST", `/api/secret-words/rewards/${rewardAId}/claim`, { choice: "letter" });
+    check("Claiming the same reward twice -> 409 REWARD_ALREADY_CLAIMED", claimTwice.status === 409 && code(claimTwice) === "REWARD_ALREADY_CLAIMED", info(claimTwice));
+    const attAAfter = await api(tokenA, "GET", `/api/attempts/${attA.attemptId}`);
+    check("Claimed attempt's GET no longer advertises a pending reward", attAAfter.status === 200 && r(attAAfter).secret_words === null, info(attAAfter));
+
+    const meB1 = await api(tokenB, "GET", "/api/secret-words/me");
+    const meB1Data = r(meB1);
+    check(
+      "Shared bank letter is visible to other group members without leaking unrevealed chars",
+      meB1.status === 200 &&
+        meB1Data.bank?.total === 1 &&
+        meB1Data.bank?.letters?.[0]?.letter === bankLetter &&
+        meB1Data.revealed?.count === 0 &&
+        !("secret_sentence" in (meB1Data.group || {})) &&
+        !meB1.text.includes(secretSentence) &&
+        (meB1Data.tokens || []).filter((t) => t.type === "letter").every((t) => t.revealed === false && t.char === null),
+      info(meB1)
+    );
+
+    // Attempt B -> position claim using the shared bank letter
+    const attB = await completeAttempt(tokenB, swSessionB);
+    const swB = r(attB.submit).secret_words || {};
+    const rewardBId = swB.reward_id || "";
+    check(
+      "Second member's completed quiz gets own reward with shared bank letters listed",
+      attB.submit.status === 200 && !!rewardBId && rewardBId !== rewardAId && (swB.bank_letters || []).includes(bankLetter),
+      info(attB.submit)
+    );
+    const notInBankLetter = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find((ch) => ch !== bankLetter) || "Z";
+    const claimNotInBank = await api(tokenB, "POST", `/api/secret-words/rewards/${rewardBId}/claim`, { choice: "position", letter: notInBankLetter });
+    check("Position claim with a letter not in the bank -> 422 LETTER_NOT_IN_BANK", claimNotInBank.status === 422 && code(claimNotInBank) === "LETTER_NOT_IN_BANK", info(claimNotInBank));
+    const badLetterClaim = await api(tokenB, "POST", `/api/secret-words/rewards/${rewardBId}/claim`, { choice: "position", letter: "1" });
+    check("Position claim with non-letter -> 422", badLetterClaim.status === 422, info(badLetterClaim));
+
+    const sentenceChars = Array.from(secretSentence);
+    const claimPosB = await api(tokenB, "POST", `/api/secret-words/rewards/${rewardBId}/claim`, { choice: "position", letter: bankLetter.toLowerCase() });
+    const claimPosData = r(claimPosB).claim || {};
+    const posBNumber = Number(claimPosData.position);
+    const expectedCharAtPos = sentenceChars[posBNumber - 1] || "";
+    const stateAfterPosB = r(claimPosB).state || {};
+    const revealedToken = (stateAfterPosB.tokens || []).find((t) => t.type === "letter" && t.position === posBNumber);
+    check(
+      "Claim 'position' reveals one unrevealed position of the chosen bank letter",
+      claimPosB.status === 200 &&
+        claimPosData.choice === "position" &&
+        claimPosData.letter === bankLetter &&
+        Number.isInteger(posBNumber) &&
+        posBNumber >= 1 &&
+        posBNumber <= sentenceChars.length &&
+        expectedCharAtPos.toUpperCase() === bankLetter &&
+        stateAfterPosB.revealed?.count === 1 &&
+        stateAfterPosB.revealed?.positions?.[0]?.position === posBNumber &&
+        revealedToken?.revealed === true &&
+        revealedToken?.char === expectedCharAtPos,
+      `${info(claimPosB)} expectedChar=${expectedCharAtPos}`
+    );
+    const dbRevealed = (
+      await serviceRest(sb, serviceKey, "GET", `secret_revealed_positions?group_id=eq.${group1Id}&select=position,letter,reward_id`)
+    ).data || [];
+    check(
+      "Revealed position row stored once and linked to the claimed reward",
+      dbRevealed.length === 1 && dbRevealed[0].position === posBNumber && dbRevealed[0].letter?.toUpperCase() === bankLetter && dbRevealed[0].reward_id === rewardBId,
+      JSON.stringify(dbRevealed)
+    );
+    const meA2 = r(await api(tokenA, "GET", "/api/secret-words/me"));
+    check(
+      "Revealed position is shared with the other member",
+      meA2.revealed?.count === 1 &&
+        meA2.revealed?.positions?.[0]?.position === posBNumber &&
+        meA2.tokens?.find((t) => t.type === "letter" && t.position === posBNumber)?.revealed === true,
+      JSON.stringify(meA2.revealed)
+    );
+    const attBAfter = await api(tokenB, "GET", `/api/attempts/${attB.attemptId}`);
+    check("Claimed B attempt no longer returns secret_words payload", attBAfter.status === 200 && r(attBAfter).secret_words === null, info(attBAfter));
+
+    // Sentence lock after activity (group 1) while name stays editable
+    const lockedSentence = await api(adminToken, "PUT", `/api/secret-words/groups/${group1Id}`, { secret_sentence: "Kalimat baru yang tidak boleh" });
+    check("Sentence edit after reward activity -> 409 SECRET_SENTENCE_LOCKED", lockedSentence.status === 409 && code(lockedSentence) === "SECRET_SENTENCE_LOCKED", info(lockedSentence));
+    const renamed1 = await api(adminToken, "PUT", `/api/secret-words/groups/${group1Id}`, { name: `${group1Name} Baru` });
+    check(
+      "Group name stays editable after activity and sentence is unchanged",
+      renamed1.status === 200 && r(renamed1).group?.name === `${group1Name} Baru` && r(renamed1).group?.secret_sentence === secretSentence,
+      info(renamed1)
+    );
+    const directLockPatch = await serviceRest(sb, serviceKey, "PATCH", `secret_groups?id=eq.${group1Id}`, { secret_sentence: "Paksa ubah kalimat" });
+    check(
+      "DB trigger blocks even service_role sentence changes once active",
+      !directLockPatch.ok && String(directLockPatch.text || directLockPatch.data?.message || "").includes("SECRET_SENTENCE_LOCKED"),
+      info(directLockPatch)
+    );
+
+    // Group 2: exhaust all positions of the only bank letter (A A A) -> NO_UNREVEALED_POSITION
+    const regRewards = [];
+    for (let i = 0; i < 5; i += 1) {
+      const att = await completeAttempt(regToken, swSessionReg);
+      regRewards.push(r(att.submit).secret_words?.reward_id || "");
+    }
+    check("Member of group 2 earns 5 rewards from 5 completed attempts (maxAttempts 5)", regRewards.every(Boolean) && new Set(regRewards).size === 5, JSON.stringify(regRewards));
+    const regLetterClaim = await api(regToken, "POST", `/api/secret-words/rewards/${regRewards[0]}/claim`, { choice: "letter" });
+    check(
+      "Group 2 letter claim yields only 'A' with count 1 in bank",
+      regLetterClaim.status === 200 && r(regLetterClaim).claim?.letter === "A" && r(regLetterClaim).state?.bank?.total === 1,
+      info(regLetterClaim)
+    );
+    const regPos1 = await api(regToken, "POST", `/api/secret-words/rewards/${regRewards[1]}/claim`, { choice: "position", letter: "A" });
+    const regPos2 = await api(regToken, "POST", `/api/secret-words/rewards/${regRewards[2]}/claim`, { choice: "position", letter: "A" });
+    const regPos3 = await api(regToken, "POST", `/api/secret-words/rewards/${regRewards[3]}/claim`, { choice: "position", letter: "A" });
+    const regPositions = [regPos1, regPos2, regPos3].map((res) => Number(r(res).claim?.position));
+    check(
+      "Three position claims reveal three distinct positions of 'A A A' until all letters are open",
+      [regPos1, regPos2, regPos3].every((res) => res.status === 200 && r(res).claim?.choice === "position") &&
+        new Set(regPositions).size === 3 &&
+        regPositions.every((p) => p >= 1 && p <= Array.from("A A A").length && Array.from("A A A")[p - 1]?.toUpperCase() === "A") &&
+        r(regPos3).state?.revealed?.count === 3,
+      `${regPositions.join(",")} ${info(regPos3)}`
+    );
+    const regPos4 = await api(regToken, "POST", `/api/secret-words/rewards/${regRewards[4]}/claim`, { choice: "position", letter: "A" });
+    check("Position claim when all positions of the letter are revealed -> 409 NO_UNREVEALED_POSITION", regPos4.status === 409 && code(regPos4) === "NO_UNREVEALED_POSITION", info(regPos4));
+    const dbRegPending = (await serviceRest(sb, serviceKey, "GET", `secret_rewards?id=eq.${regRewards[4]}&select=status,choice`)).data?.[0] || {};
+    check("Failed position claim does not consume the reward (still pending)", dbRegPending.status === "pending" && dbRegPending.choice === null, JSON.stringify(dbRegPending));
+
+    const g2Locked = await api(adminToken, "PUT", `/api/secret-words/groups/${group2Id}`, { secret_sentence: "B B B" });
+    check("Group 2 sentence also locked after activity -> 409 SECRET_SENTENCE_LOCKED", g2Locked.status === 409 && code(g2Locked) === "SECRET_SENTENCE_LOCKED", info(g2Locked));
+    const g2Rename = await api(adminToken, "PUT", `/api/secret-words/groups/${group2Id}`, { name: "Grup Posisi A Diubah" });
+    check("Group 2 can still be renamed without touching the locked sentence", g2Rename.status === 200 && r(g2Rename).group?.secret_sentence === "A A A", info(g2Rename));
+
+    // Removing a member cancels only their pending rewards; shared bank/reveals stay
+    const removeReg = await api(adminToken, "DELETE", `/api/secret-words/groups/${group2Id}/members/${registeredUserId}`);
+    check("Admin removes member from group 2 -> 200", removeReg.status === 200 && r(removeReg).ok === true, info(removeReg));
+    const dbRegAfterRemove = (
+      await serviceRest(sb, serviceKey, "GET", `secret_rewards?group_id=eq.${group2Id}&user_id=eq.${registeredUserId}&select=id,status`)
+    ).data || [];
+    check(
+      "Removed member's pending reward is deleted; claimed history stays",
+      dbRegAfterRemove.length === 4 && dbRegAfterRemove.every((x) => x.status === "claimed"),
+      JSON.stringify(dbRegAfterRemove)
+    );
+    const regMeAfterRemove = r(await api(regToken, "GET", "/api/secret-words/me"));
+    check("Removed member sees in_group=false", regMeAfterRemove.in_group === false, JSON.stringify(regMeAfterRemove));
+    const regClaimAfterRemove = await api(regToken, "POST", `/api/secret-words/rewards/${regRewards[4]}/claim`, { choice: "letter" });
+    check("Removed member cannot claim the deleted pending reward -> 404", regClaimAfterRemove.status === 404 && code(regClaimAfterRemove) === "REWARD_NOT_FOUND", info(regClaimAfterRemove));
+
+    // Pending reward before win -> wrong guess keeps it -> correct normalized guess wins, reveals, voids pending
+    const attA2 = await completeAttempt(tokenA, swSessionA2);
+    const rewardA2Id = r(attA2.submit).secret_words?.reward_id || "";
+    check("Third attempt A earns a pending reward to be voided on win", attA2.submit.status === 200 && !!rewardA2Id, info(attA2.submit));
+    const wrongBeforeWin = await api(tokenA, "POST", "/api/secret-words/guess", { guess: `${secretSentence} salah` });
+    const meAAfterWrong = r(await api(tokenA, "GET", "/api/secret-words/me"));
+    check(
+      "Wrong guess has no penalty: reward, bank and reveals unchanged",
+      wrongBeforeWin.status === 200 &&
+        r(wrongBeforeWin).correct === false &&
+        (meAAfterWrong.pending_rewards || []).some((x) => x.id === rewardA2Id) &&
+        meAAfterWrong.bank?.total === 1 &&
+        meAAfterWrong.revealed?.count === 1 &&
+        meAAfterWrong.won === false,
+      JSON.stringify({ wrong: r(wrongBeforeWin), pending: meAAfterWrong.pending_rewards })
+    );
+
+    const normalizedGuess = "  iLmU   TANPA amal adalah pohon tanpa BUAH  ";
+    const winGuessA = await api(tokenA, "POST", "/api/secret-words/guess", { guess: normalizedGuess });
+    const winData = r(winGuessA);
+    const wonLetterTokens = (winData.state?.tokens || []).filter((t) => t.type === "letter");
+    const expectedLettersOnly = Array.from(secretSentence).filter((ch) => /\p{L}/u.test(ch)).join("");
+    check(
+      "Correct guess (case/whitespace-insensitive) wins the group and reveals the sentence",
+      winGuessA.status === 200 &&
+        winData.correct === true &&
+        winData.already_won === false &&
+        winData.sentence === secretSentence &&
+        winData.state?.won === true &&
+        winData.state?.group?.secret_sentence === secretSentence &&
+        wonLetterTokens.length === expectedLettersOnly.length &&
+        wonLetterTokens.every((t) => t.revealed === true && typeof t.char === "string" && t.char.length === 1) &&
+        wonLetterTokens.map((t) => t.char).join("") === expectedLettersOnly,
+      info(winGuessA)
+    );
+    check("Win voids pending rewards in the participant state", (winData.state?.pending_rewards || []).length === 0, JSON.stringify(winData.state?.pending_rewards));
+    const dbGroup1AfterWin =
+      (await serviceRest(sb, serviceKey, "GET", `secret_groups?id=eq.${group1Id}&select=status,won_by,won_at,winning_guess,secret_sentence`)).data?.[0] || {};
+    check(
+      "DB: group marked won by A with winning guess preserved",
+      dbGroup1AfterWin.status === "won" && dbGroup1AfterWin.won_by === userAId && !!dbGroup1AfterWin.won_at && dbGroup1AfterWin.winning_guess === normalizedGuess.trim(),
+      JSON.stringify(dbGroup1AfterWin)
+    );
+    const dbPendingAfterWin = (await serviceRest(sb, serviceKey, "GET", `secret_rewards?group_id=eq.${group1Id}&select=id,status`)).data || [];
+    check("DB: pending reward deleted on win while claimed history remains", dbPendingAfterWin.length === 2 && dbPendingAfterWin.every((x) => x.status === "claimed"), JSON.stringify(dbPendingAfterWin));
+    const claimVoided = await api(tokenA, "POST", `/api/secret-words/rewards/${rewardA2Id}/claim`, { choice: "letter" });
+    check("Voided pending reward can no longer be claimed -> 404 REWARD_NOT_FOUND", claimVoided.status === 404 && code(claimVoided) === "REWARD_NOT_FOUND", info(claimVoided));
+    const attA2AfterWin = await api(tokenA, "GET", `/api/attempts/${attA2.attemptId}`);
+    check("Attempt response after win no longer advertises the voided reward", attA2AfterWin.status === 200 && r(attA2AfterWin).secret_words === null, info(attA2AfterWin));
+
+    const meBWin = r(await api(tokenB, "GET", "/api/secret-words/me"));
+    check(
+      "All group members see the revealed sentence and winner after the win",
+      meBWin.won === true &&
+        meBWin.group?.secret_sentence === secretSentence &&
+        (meBWin.tokens || []).filter((t) => t.type === "letter").every((t) => t.revealed === true && !!t.char) &&
+        meBWin.group?.winner?.id === userAId,
+      JSON.stringify(meBWin.group)
+    );
+    const bGuessAfterWin = await api(tokenB, "POST", "/api/secret-words/guess", { guess: "apa saja" });
+    check(
+      "Guess after win returns already_won=true with sentence, without changing winner",
+      bGuessAfterWin.status === 200 && r(bGuessAfterWin).correct === true && r(bGuessAfterWin).already_won === true && r(bGuessAfterWin).sentence === secretSentence,
+      info(bGuessAfterWin)
+    );
+    const lockedAfterWin = await api(adminToken, "PUT", `/api/secret-words/groups/${group1Id}`, { secret_sentence: "Kalimat sesudah menang" });
+    check("Sentence edit after win -> 409 SECRET_SENTENCE_LOCKED", lockedAfterWin.status === 409 && code(lockedAfterWin) === "SECRET_SENTENCE_LOCKED", info(lockedAfterWin));
+
+    // Post-win completions must not grant rewards
+    const attPost = await completeAttempt(tokenB, swSessionPost);
+    check("Completing a quiz after the group won grants no reward", attPost.submit.status === 200 && r(attPost.submit).secret_words === null, info(attPost.submit));
+    const dbPostRewards = (await serviceRest(sb, serviceKey, "GET", `secret_rewards?attempt_id=eq.${attPost.attemptId}&select=id`)).data || [];
+    check("No secret_rewards row created for post-win attempt", dbPostRewards.length === 0, JSON.stringify(dbPostRewards));
+
+    // Removing B after win keeps shared bank/reveals and admin visibility
+    const removeB = await api(adminToken, "DELETE", `/api/secret-words/groups/${group1Id}/members/${userBId}`);
+    check("Admin removes B from won group -> 200", removeB.status === 200 && r(removeB).ok === true, info(removeB));
+    const meBOut = r(await api(tokenB, "GET", "/api/secret-words/me"));
+    check("Removed member no longer sees group state (in_group=false)", meBOut.in_group === false, JSON.stringify(meBOut));
+    const bGuessOut = await api(tokenB, "POST", "/api/secret-words/guess", { guess: secretSentence });
+    check("Removed member cannot guess group sentence -> 403 NOT_IN_GROUP", bGuessOut.status === 403 && code(bGuessOut) === "NOT_IN_GROUP", info(bGuessOut));
+
+    const adminGroups = await api(adminToken, "GET", "/api/secret-words/groups");
+    const adminGroup1 = (r(adminGroups).groups || []).find((g) => g.id === group1Id);
+    check(
+      "Admin group list shows won status, winner, bank, reveals, rewards and members",
+      adminGroups.status === 200 &&
+        adminGroup1?.status === "won" &&
+        adminGroup1?.secret_sentence === secretSentence &&
+        adminGroup1?.winner?.id === userAId &&
+        adminGroup1?.bank?.total === 1 &&
+        adminGroup1?.revealed_count === 1 &&
+        adminGroup1?.rewards?.total === 2 &&
+        adminGroup1?.rewards?.pending === 0 &&
+        adminGroup1?.rewards?.letter_claims === 1 &&
+        adminGroup1?.rewards?.position_claims === 1 &&
+        adminGroup1?.member_count === 1,
+      JSON.stringify(adminGroup1)
+    );
+    const adminGroupNames = (r(adminGroups).groups || []).map((g) => g.id);
+    check("Deleted group 3 is absent from admin list", !adminGroupNames.includes(group3Id), JSON.stringify(adminGroupNames));
+    const adminParticipants = r(adminGroups).participants || [];
+    const partA = adminParticipants.find((p) => p.id === userAId);
+    const partB = adminParticipants.find((p) => p.id === userBId);
+    check("Admin participant list maps A to group 1 and B to no group", partA?.group_id === group1Id && partB?.group_id === null, JSON.stringify({ partA, partB }));
+
+    // Direct PostgREST/RPC access denied for all Secret Words tables & functions
+    const swTables = ["secret_groups", "secret_group_members", "secret_letter_bank", "secret_rewards", "secret_revealed_positions"];
+    for (const table of swTables) {
+      const res = await sbAs(tokenA, "GET", `${table}?select=*`);
+      check(`Direct PostgREST read of ${table} denied for participants`, [401, 403].includes(res.status) && !res.ok, info(res));
+    }
+    for (const table of swTables) {
+      const res = await httpJson(`${sb}/rest/v1/${table}?select=*`, { apikey: anonKey });
+      check(`Anon key cannot read ${table}`, [401, 403].includes(res.status) && !res.ok, info(res));
+    }
+    const directInsertGroup = await sbAs(tokenA, "POST", "secret_groups", { name: "Hack", secret_sentence: "Hack hack hack" });
+    check("Participant cannot insert secret_groups directly", [401, 403].includes(directInsertGroup.status), info(directInsertGroup));
+    const directInsertReward = await sbAs(tokenA, "POST", "secret_rewards", { group_id: group1Id, user_id: userAId, attempt_id: RANDOM_UUID });
+    check("Participant cannot insert secret_rewards directly", [401, 403].includes(directInsertReward.status), info(directInsertReward));
+    const directClaimRpc = await sbAs(tokenA, "POST", "rpc/secret_claim_reward", { p_reward_id: RANDOM_UUID, p_user_id: userAId, p_choice: "letter" });
+    check("Participant cannot execute secret_claim_reward RPC directly", [401, 403, 404].includes(directClaimRpc.status) && !directClaimRpc.ok, info(directClaimRpc));
+    const directGuessRpc = await sbAs(tokenA, "POST", "rpc/secret_guess_sentence", { p_user_id: userAId, p_guess: secretSentence });
+    check("Participant cannot execute secret_guess_sentence RPC directly", [401, 403, 404].includes(directGuessRpc.status) && !directGuessRpc.ok, info(directGuessRpc));
+    check("Admin Secret Words response never contains the service role key", !adminGroups.text.includes(serviceKey));
+
+    // Rate limit sentence guesses for a participant (20 per minute).
+    // Issues the burst concurrently so a slow per-request round trip cannot
+    // spread the requests across two fixed windows.
+    const guessBurst = await Promise.all(
+      Array.from({ length: 25 }, (_, i) =>
+        api(tokenA, "POST", "/api/secret-words/guess", { guess: `Tebakan beruntun ${i}` })
+      )
+    );
+    const guessLimited = guessBurst.find((res) => res.status === 429);
+    const guessRetryAfter = guessLimited ? guessLimited.headers?.get("retry-after") : null;
+    check(
+      "Guess burst above the per-user limit triggers 429 RATE_LIMITED",
+      Boolean(guessLimited) && guessBurst.some((res) => res.status === 200),
+      `statuses=${guessBurst.map((res) => res.status).join(",")}`
+    );
+    check("Guess 429 includes Retry-After header", Boolean(guessRetryAfter), `retry-after=${guessRetryAfter}`);
+  }
+
   // ================================================================== 8. Rate limiting (durable DB-backed fixed window)
   section("Rate limiting");
   {
@@ -707,6 +1210,7 @@ if (process.env.SECURITY_TEST_KEEP === "1") {
   console.log("[INFO] SECURITY_TEST_KEEP=1 — data uji dibiarkan di database.");
 } else {
   try {
+    if (secretGroupIds.length) await serviceRest(sb, serviceKey, "DELETE", `secret_groups?id=in.(${secretGroupIds.join(",")})`);
     if (sessionIds.length) {
       const att = await serviceRest(sb, serviceKey, "GET", `quiz_attempts?select=id&session_id=in.(${sessionIds.join(",")})`);
       const attemptIds = (att.data || []).map((a) => a.id);

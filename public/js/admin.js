@@ -21,6 +21,7 @@ import { renderQuizEditor, isEditorDirty, clearEditorDirty } from "./admin-edito
 import { renderSessionsView, closeSessionDialogs } from "./admin-sessions.js";
 import { renderResultsView, renderResultDetailView } from "./admin-results.js";
 import { renderSafetyView, cleanupSafetyView } from "./admin-safety.js";
+import { renderSecretWordsAdminView, cleanupSecretWordsAdminView } from "./admin-secret-words.js";
 
 /* ------------------------------------------------------------------ State */
 let profile = null;
@@ -36,6 +37,11 @@ const VIEW_META = {
   results: { title: "Hasil Peserta", sub: "Pantau hasil dan rincian jawaban peserta", view: "view-results" },
   resultDetail: { title: "Rincian Hasil", sub: "Rincian jawaban dan skor peserta", view: "view-result-detail" },
   safety: { title: "Safety Peserta", sub: "Check-in dan lokasi sukarela peserta saat kegiatan", view: "view-safety" },
+  "secret-words": {
+    title: "Secret Words",
+    sub: "Grup, kalimat rahasia, anggota, bank huruf, dan hadiah peserta",
+    view: "view-secret-words",
+  },
 };
 
 /* ------------------------------------------------------------------ Router helpers */
@@ -57,6 +63,7 @@ function parseHash() {
   }
   if (segments[0] === "sessions") return { name: "sessions", key: "sessions", query };
   if (segments[0] === "safety") return { name: "safety", key: "safety", query };
+  if (segments[0] === "secret-words") return { name: "secret-words", key: "secret-words", query };
   if (segments[0] === "results") {
     if (segments[1]) return { name: "resultDetail", id: segments[1], key: `results/${segments[1]}`, query };
     return { name: "results", key: "results", query };
@@ -294,6 +301,7 @@ async function handleRoute() {
 
     closeSessionDialogs();
     cleanupSafetyView();
+    cleanupSecretWordsAdminView();
     const meta = VIEW_META[route.name];
     const container = document.getElementById(meta.view);
     setActiveNav(route.name);
@@ -319,6 +327,9 @@ async function handleRoute() {
         break;
       case "safety":
         await renderSafetyView(container);
+        break;
+      case "secret-words":
+        await renderSecretWordsAdminView(container);
         break;
       case "results":
         await renderResultsView(container, route.query);

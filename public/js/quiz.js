@@ -21,6 +21,7 @@ import {
   loadingHtml,
 } from "./ui.js";
 import { icon } from "./icons.js";
+import { mountRewardWidget } from "./secret-words-ui.js";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 const AUTOSAVE_RETRY_MS = 4000;
@@ -671,10 +672,27 @@ function finalize() {
   for (const key of Object.keys(els)) els[key] = null;
 }
 
-function showEndScreenHtml(html) {
+function showEndScreenHtml(html, afterRender) {
   finalize();
   quizRoot().innerHTML = html;
+  if (typeof afterRender === "function") afterRender(quizRoot());
   window.scrollTo(0, 0);
+}
+
+function secretRewardHostHtml(secretWords) {
+  return secretWords?.reward_id ? '<div data-sw-end-reward></div>' : "";
+}
+
+function mountEndReward(secretWords, sessionTitle) {
+  if (!secretWords?.reward_id) return;
+  const host = quizRoot().querySelector("[data-sw-end-reward]");
+  if (!host) return;
+  mountRewardWidget(host, {
+    rewardId: secretWords.reward_id,
+    groupName: secretWords.group_name || "",
+    sessionTitle: sessionTitle || "",
+    bankLetters: secretWords.bank_letters || [],
+  });
 }
 
 function dashboardButton(primary = true) {
@@ -685,25 +703,28 @@ function resultButton(attemptId, label = "Lihat Hasil Saya") {
   return `<a class="btn btn-secondary" href="/user/#/results/${encodeURIComponent(attemptId)}">${icon("chart")}${escapeHtml(label)}</a>`;
 }
 
-function showReleasedScreen({ attempt, session, result }) {
+function showReleasedScreen({ attempt, session, result, secretWords = null }) {
   const pct = scorePercent(result.score, result.max_score);
   const timeAttr = result.time_spent_seconds;
   const timeText = timeAttr !== null && timeAttr !== undefined ? ` • Waktu pengerjaan ${formatDuration(timeAttr)}` : "";
+  const sessionTitle = session.title || session.quiz_title || "Quiz";
   const extraHtml = `
     <div class="end-score">
       <span class="end-score-value">${formatNumber(result.score)} / ${formatNumber(result.max_score)}</span>
       <span class="end-score-label">Skor Anda (${pct}%)</span>
       <span class="end-score-label">${formatNumber(result.correct_count)} dari ${formatNumber(result.total_questions)} jawaban benar${escapeHtml(timeText)}</span>
-    </div>`;
+    </div>
+    ${secretRewardHostHtml(secretWords)}`;
   showEndScreenHtml(
     endScreenHtml({
       tone: "success",
       iconName: "check-circle",
       title: "Jawaban Berhasil Dikumpulkan",
-      text: `Terima kasih! Jawaban Anda untuk "${session.title || session.quiz_title || "Quiz"}" telah tersimpan dengan aman dan tidak dapat diubah lagi.`,
+      text: `Terima kasih! Jawaban Anda untuk "${sessionTitle}" telah tersimpan dengan aman dan tidak dapat diubah lagi.`,
       extraHtml,
       actionsHtml: `<a class="btn btn-primary" href="/user/#/results/${encodeURIComponent(attempt.id)}">${icon("chart")}Lihat Rincian Jawaban</a>${dashboardButton(false)}`,
-    })
+    }),
+    () => mountEndReward(secretWords, sessionTitle)
   );
 }
 
@@ -715,6 +736,8 @@ function showSubmitResponse(data) {
     submitted_at: data?.submitted_at || new Date().toISOString(),
   };
   const session = state.session || {};
+  const sessionTitle = session.title || session.quiz_title || "Quiz";
+  const secretWords = data?.secret_words || null;
 
   if (data?.released && data?.result) {
     const started = new Date(attempt.started_at).getTime();
@@ -725,6 +748,7 @@ function showSubmitResponse(data) {
       attempt,
       session,
       result: { ...data.result, time_spent_seconds: timeSpent },
+      secretWords,
     });
     return;
   }
@@ -737,8 +761,10 @@ function showSubmitResponse(data) {
       iconName: "clipboard-check",
       title: "Jawaban Berhasil Dikumpulkan",
       text: `${message} Jawaban Anda telah tersimpan dengan aman dan tidak dapat diubah lagi.`,
+      extraHtml: secretRewardHostHtml(secretWords),
       actionsHtml: `${dashboardButton(true)}${resultButton(attempt.id)}`,
-    })
+    }),
+    () => mountEndReward(secretWords, sessionTitle)
   );
 }
 
@@ -757,6 +783,8 @@ function showExpiredScreen(attemptId) {
 function showFinishedFromAttempt(data) {
   const { attempt, session, result } = data;
   const attemptId = attempt.id;
+  const secretWords = data?.secret_words || null;
+  const sessionTitle = session?.title || session?.quiz_title || "Quiz";
 
   if (attempt.status === "expired" || result?.expired) {
     showExpiredScreen(attemptId);
@@ -765,7 +793,7 @@ function showFinishedFromAttempt(data) {
 
   if (attempt.status === "submitted") {
     if (result?.released) {
-      showReleasedScreen({ attempt, session: session || {}, result });
+      showReleasedScreen({ attempt, session: session || {}, result, secretWords });
       return;
     }
     const message = result?.message || "Hasil belum dapat ditampilkan.";
@@ -775,8 +803,10 @@ function showFinishedFromAttempt(data) {
         iconName: "clipboard-check",
         title: "Jawaban Berhasil Dikumpulkan",
         text: `${message} Jawaban Anda telah tersimpan dengan aman dan tidak dapat diubah lagi.`,
+        extraHtml: secretRewardHostHtml(secretWords),
         actionsHtml: `${dashboardButton(true)}${resultButton(attemptId)}`,
-      })
+      }),
+      () => mountEndReward(secretWords, sessionTitle)
     );
     return;
   }
