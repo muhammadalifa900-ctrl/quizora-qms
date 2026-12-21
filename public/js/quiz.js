@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Quiz taking page
+   RecliumQuiz — Quiz taking page
    One question at a time, debounced autosave, restore on refresh,
    server-authoritative countdown, and confirmation before submitting.
    ========================================================================== */
@@ -462,7 +462,7 @@ function updateTopbar() {
     badge.textContent = hasNumber ? `Percobaan ${formatNumber(a.attempt_number)}` : "";
     badge.classList.toggle("hidden", !hasNumber);
   }
-  document.title = `${s.quiz_title || s.title || "Quiz"} — Quizora`;
+  document.title = `${s.quiz_title || s.title || "Quiz"} — RecliumQuiz`;
 }
 
 function renderActiveQuiz() {

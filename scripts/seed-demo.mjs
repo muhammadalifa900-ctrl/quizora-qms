@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* ==========================================================================
-   Quizora — seed demo content through the real API
+   RecliumQuiz — seed demo content through the real API
    Creates (idempotently) a published demo quiz, one open manual session and
    one upcoming scheduled session, using the administrator account.
    Usage: npm run seed-demo   (requires BASE_URL, SUPABASE_*, ADMIN_* in .env)

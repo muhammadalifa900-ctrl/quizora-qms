@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Secret Words shared UI bits
+   RecliumQuiz — Secret Words shared UI bits
    Used by the participant view, the admin view and the reward chooser shown
    on quiz end screens. All values originate from the API and are escaped
    before insertion into markup (CSP-safe: no inline scripts/styles).
@@ -9,40 +9,10 @@ import { escapeHtml, setButtonLoading, toast } from "./ui.js";
 import { icon } from "./icons.js";
 
 /**
- * Renders server-built sentence tokens as hideable letter boxes.
- * Letter tokens: { type: "letter", position, char, revealed }
- * Other tokens:  { type: "other", char }
+ * Participant Secret Words deliberately shows no sentence preview or letter-box
+ * grid: hidden characters (letters and digits) stay unseen until positions are
+ * revealed through rewards, or the whole sentence after the group wins.
  */
-export function tokensHtml(tokens, { won = false } = {}) {
-  const parts = [];
-  let word = "";
-  const flush = () => {
-    if (word) {
-      parts.push(`<span class="sw-word">${word}</span>`);
-      word = "";
-    }
-  };
-  for (const token of tokens || []) {
-    if (token.type === "letter") {
-      if (token.revealed && token.char) {
-        word += `<span class="sw-box revealed" aria-label="Huruf ke-${Number(token.position)} terbuka">${escapeHtml(token.char)}</span>`;
-      } else {
-        word += `<span class="sw-box" aria-label="Huruf ke-${Number(token.position)} belum terbuka" title="Posisi ${Number(
-          token.position
-        )}"></span>`;
-      }
-    } else {
-      const ch = String(token.char ?? "");
-      if (!ch) continue;
-      if (/\s/.test(ch)) flush();
-      else word += `<span class="sw-punct" aria-hidden="true">${escapeHtml(ch)}</span>`;
-    }
-  }
-  flush();
-  return `<div class="sw-boxes${won ? " is-won" : ""}" role="group" aria-label="Kalimat rahasia">${parts.join("")}</div>`;
-}
-
-/** Renders the shared letter bank chips from [{ letter, count }]. */
 export function bankHtml(letters) {
   const items = Array.isArray(letters) ? letters : [];
   if (!items.length) {

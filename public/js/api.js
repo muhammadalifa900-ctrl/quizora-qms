@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — API & auth client (browser)
+   RecliumQuiz — API & auth client (browser)
    Talks to our own Netlify Functions under /api/* and directly to Supabase
    Auth for sign in / sign up / token refresh. No third-party dependencies.
    ========================================================================== */

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — shared helpers for local/admin scripts
+   RecliumQuiz — shared helpers for local/admin scripts
    Zero dependencies: uses Node's built-in fetch and reads .env directly.
    ========================================================================== */
 import { existsSync, readFileSync } from "node:fs";

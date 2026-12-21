@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* ==========================================================================
-   Quizora — lightweight local server for development & test scripts
+   RecliumQuiz — lightweight local server for development & test scripts
    Serves public/ and forwards /api/* to the real Netlify Function handler
    (netlify/functions/api.mjs) in-process. Unlike `netlify dev`, it does not
    spawn a new worker per request nor rewrite 403/404 API responses, so local
@@ -201,6 +201,6 @@ const server = http.createServer(async (req, res) => {
 server.keepAliveTimeout = 65_000;
 server.headersTimeout = 70_000;
 server.listen(PORT, () => {
-  console.log(`[local] Quizora local server ready: http://localhost:${PORT}`);
+  console.log(`[local] RecliumQuiz local server ready: http://localhost:${PORT}`);
   console.log("[local] API -> netlify/functions/api.mjs (in-process); static -> public/");
 });

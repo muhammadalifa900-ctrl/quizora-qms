@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Admin: quiz list view (search, filter, pagination, publish/delete)
+   RecliumQuiz — Admin: quiz list view (search, filter, pagination, publish/delete)
    ========================================================================== */
 import { api, errorMessage } from "./api.js";
 import {

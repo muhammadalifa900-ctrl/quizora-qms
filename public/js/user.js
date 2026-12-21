@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Participant dashboard (available sessions, history, results)
+   RecliumQuiz — Participant dashboard (available sessions, history, results)
    ========================================================================== */
 import { api, requireAuth, signOut, errorMessage } from "./api.js";
 import {
@@ -33,6 +33,7 @@ import { renderSecretWordsView, cleanupSecretWordsView } from "./user-secret-wor
 /* ------------------------------------------------------------------ State */
 let profile = null;
 let handlingRoute = false;
+let pendingRoute = false;
 let lastRoute = null;
 let serverOffset = 0;
 
@@ -89,7 +90,7 @@ function showView(viewId) {
 function updateTopbar(meta) {
   $("#topbarTitle").textContent = meta.title;
   $("#topbarSub").textContent = meta.sub;
-  document.title = `${meta.title} — Quizora`;
+  document.title = `${meta.title} — RecliumQuiz`;
 }
 
 function parseHash() {
@@ -795,7 +796,11 @@ async function renderResultDetailView(container, attemptId) {
    Router & shell boot
    ========================================================================== */
 async function handleRoute() {
-  if (handlingRoute) return;
+  if (handlingRoute) {
+    // Queue hash changes that arrive while a view is still loading.
+    pendingRoute = true;
+    return;
+  }
   handlingRoute = true;
   try {
     const route = parseHash();
@@ -824,6 +829,10 @@ async function handleRoute() {
     toast(errorMessage(err), "error");
   } finally {
     handlingRoute = false;
+    if (pendingRoute) {
+      pendingRoute = false;
+      handleRoute();
+    }
   }
 }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* ==========================================================================
-   Quizora — bootstrap the first administrator account
+   RecliumQuiz — bootstrap the first administrator account
    Uses Supabase Auth Admin API + service role (no DB password needed).
    Usage: npm run bootstrap-admin   (reads .env)
    ========================================================================== */

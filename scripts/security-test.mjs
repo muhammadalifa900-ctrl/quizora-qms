@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* ==========================================================================
-   Quizora — security test suite (real requests against a running stack)
+   RecliumQuiz — security test suite (real requests against a running stack)
    Covers: auth, RBAC, IDOR/ownership, mass assignment, RLS direct access,
    answer-key secrecy, server-side grading, post-submit immutability,
    closed/cancelled session rejection and rate limiting (DB-backed).
@@ -50,6 +50,9 @@ function code(res) {
 }
 function info(res) {
   return `status=${res?.status} body=${String(res?.text || "").slice(0, 160)}`;
+}
+function countHidden(value) {
+  return Array.from(String(value || "")).filter((ch) => /[\p{L}\p{N}]/u.test(ch)).length;
 }
 
 const api = (token, method, path, body) => httpJson(`${base}${path}`, { method, token, body });
@@ -691,7 +694,7 @@ async function main() {
   // ================================================================== 7b. Secret Words
   section("Secret Words — groups, rewards, shared bank, reveals, guesses & win");
   {
-    const secretSentence = "Ilmu tanpa amal adalah pohon tanpa buah";
+    const secretSentence = "Reclium3000 juara";
     const adminId = r(await api(adminToken, "GET", "/api/profile")).profile?.id || "";
 
     // Admin creation validations
@@ -701,6 +704,26 @@ async function main() {
     check("Admin create group with fewer than 3 letters -> 422", shortSentence.status === 422, info(shortSentence));
     const noSentence = await api(adminToken, "POST", "/api/secret-words/groups", { name: "Grup Kosong" });
     check("Admin create group without secret sentence -> 422", noSentence.status === 422, info(noSentence));
+    const tooLongSentence = await api(adminToken, "POST", "/api/secret-words/groups", {
+      name: "Grup Terlalu Panjang",
+      secret_sentence: "abcdefghij klmnopqrst u",
+    });
+    check(
+      "Admin create group with more than 20 hidden chars -> 422 mentioning 20",
+      tooLongSentence.status === 422 && /20/.test(r(tooLongSentence).error?.message || ""),
+      info(tooLongSentence)
+    );
+    const maxOk = await api(adminToken, "POST", "/api/secret-words/groups", {
+      name: `[SECURITY TEST ${runId}] Grup 20`,
+      secret_sentence: "Abcde fghij klmno pqrst",
+    });
+    const maxOkId = r(maxOk).group?.id || "";
+    if (maxOkId) await api(adminToken, "DELETE", `/api/secret-words/groups/${maxOkId}`);
+    check(
+      "Admin can create a sentence with exactly 20 hidden chars (201)",
+      maxOk.status === 201 && !!maxOkId && r(maxOk).group?.secret_sentence === "Abcde fghij klmno pqrst",
+      info(maxOk)
+    );
 
     const created1 = await api(adminToken, "POST", "/api/secret-words/groups", {
       name: `[SECURITY TEST ${runId}] Grup Utama`,
@@ -717,11 +740,15 @@ async function main() {
 
     const created2 = await api(adminToken, "POST", "/api/secret-words/groups", {
       name: `[SECURITY TEST ${runId}] Grup Posisi`,
-      secret_sentence: "Kalimat sementara untuk uji",
+      secret_sentence: "Sementara untuk uji",
     });
     const group2Id = r(created2).group?.id || "";
     if (group2Id) secretGroupIds.push(group2Id);
     check("Admin creates second Secret Words group (201)", created2.status === 201 && !!group2Id, info(created2));
+    const tooLongEdit = await api(adminToken, "PUT", `/api/secret-words/groups/${group2Id}`, {
+      secret_sentence: "abcdefghij klmnopqrst u",
+    });
+    check("Admin edit with more than 20 hidden chars -> 422", tooLongEdit.status === 422, info(tooLongEdit));
     const edited2 = await api(adminToken, "PUT", `/api/secret-words/groups/${group2Id}`, {
       name: `[SECURITY TEST ${runId}] Grup Posisi A`,
       secret_sentence: "  A   A A ",
@@ -730,6 +757,15 @@ async function main() {
       "Inactive group sentence & name can be edited before any activity",
       edited2.status === 200 && r(edited2).group?.secret_sentence === "A A A",
       info(edited2)
+    );
+    const dbLongSentence = await serviceRest(sb, serviceKey, "POST", "secret_groups", {
+      name: `[SECURITY TEST ${runId}] Direct Long`,
+      secret_sentence: "abcdefghij klmnopqrst u",
+    });
+    check(
+      "DB constraint rejects >20 hidden chars even on direct service_role insert",
+      !dbLongSentence.ok && String(dbLongSentence.text || dbLongSentence.data?.message || "").includes("secret_groups_sentence_max_hidden_chars"),
+      info(dbLongSentence)
     );
 
     const created3 = await api(adminToken, "POST", "/api/secret-words/groups", {
@@ -770,6 +806,18 @@ async function main() {
         meA0Letters.length > 0 &&
         meA0Letters.every((t) => t.revealed === false && t.char === null),
       info(meA0)
+    );
+    const secretChars = Array.from(secretSentence);
+    const digitPositions = secretChars.map((ch, idx) => ({ ch, position: idx + 1 })).filter((x) => /\d/.test(x.ch));
+    const digitTokens = (meA0Data.tokens || []).filter((t) => digitPositions.some((d) => d.position === t.position));
+    check(
+      "Digits in the secret sentence are hidden like letters (no digits leaked while active)",
+      digitPositions.length === 4 &&
+        digitTokens.length === 4 &&
+        digitTokens.every((t) => t.type === "letter" && t.revealed === false && t.char === null) &&
+        !meA0.text.includes("Reclium3000") &&
+        meA0Data.revealed?.total === countHidden(secretSentence),
+      JSON.stringify({ digitTokens, revealed: meA0Data.revealed })
     );
     check(
       "New group shows empty shared bank and no pending rewards",
@@ -966,7 +1014,7 @@ async function main() {
     check("Claimed B attempt no longer returns secret_words payload", attBAfter.status === 200 && r(attBAfter).secret_words === null, info(attBAfter));
 
     // Sentence lock after activity (group 1) while name stays editable
-    const lockedSentence = await api(adminToken, "PUT", `/api/secret-words/groups/${group1Id}`, { secret_sentence: "Kalimat baru yang tidak boleh" });
+    const lockedSentence = await api(adminToken, "PUT", `/api/secret-words/groups/${group1Id}`, { secret_sentence: "Kalimat baru dilarang" });
     check("Sentence edit after reward activity -> 409 SECRET_SENTENCE_LOCKED", lockedSentence.status === 409 && code(lockedSentence) === "SECRET_SENTENCE_LOCKED", info(lockedSentence));
     const renamed1 = await api(adminToken, "PUT", `/api/secret-words/groups/${group1Id}`, { name: `${group1Name} Baru` });
     check(
@@ -1049,11 +1097,11 @@ async function main() {
       JSON.stringify({ wrong: r(wrongBeforeWin), pending: meAAfterWrong.pending_rewards })
     );
 
-    const normalizedGuess = "  iLmU   TANPA amal adalah pohon tanpa BUAH  ";
+    const normalizedGuess = "  rECLIUM3000   JUARA  ";
     const winGuessA = await api(tokenA, "POST", "/api/secret-words/guess", { guess: normalizedGuess });
     const winData = r(winGuessA);
     const wonLetterTokens = (winData.state?.tokens || []).filter((t) => t.type === "letter");
-    const expectedLettersOnly = Array.from(secretSentence).filter((ch) => /\p{L}/u.test(ch)).join("");
+    const expectedLettersOnly = Array.from(secretSentence).filter((ch) => /[\p{L}\p{N}]/u.test(ch)).join("");
     check(
       "Correct guess (case/whitespace-insensitive) wins the group and reveals the sentence",
       winGuessA.status === 200 &&

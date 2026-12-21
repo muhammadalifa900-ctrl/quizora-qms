@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Quizora — Participant Secret Words view
-   Shows the group's shared letter bank, revealed sentence boxes, pending
-   reward choosers and the full-sentence guess form. Winning reveals the
-   sentence for the whole group; wrong guesses are free.
+   RecliumQuiz — Participant Secret Words view
+   Shows the group's shared letter bank, revealed position clues, pending
+   reward choosers and the full-sentence guess form. The full sentence is
+   never previewed while active; winning reveals it for the whole group.
    ========================================================================== */
 import { api, errorMessage } from "./api.js";
 import {
@@ -16,7 +16,7 @@ import {
   bindRetry,
 } from "./ui.js";
 import { icon } from "./icons.js";
-import { tokensHtml, bankHtml, mountRewardWidget } from "./secret-words-ui.js";
+import { bankHtml, mountRewardWidget } from "./secret-words-ui.js";
 
 let activeContainer = null;
 let currentState = null;
@@ -53,7 +53,7 @@ function rulesCardHtml() {
           <li>Selesaikan quiz apa pun untuk mendapat <strong>satu hadiah</strong>. Hadiah dapat diambil di layar akhir quiz atau dari halaman ini.</li>
           <li>Setiap hadiah dapat ditukar menjadi <strong>huruf baru</strong> (huruf acak dari kalimat rahasia masuk ke bank huruf) atau <strong>satu posisi huruf</strong> yang sudah ada di bank huruf.</li>
           <li>Bank huruf dan posisi yang terbuka menjadi milik <strong>seluruh anggota grup</strong>.</li>
-          <li>Tebak kalimat rahasia kapan saja. Tebakan salah <strong>tidak dikenai hukuman</strong>.</li>
+          <li>Kalimat rahasia tidak ditampilkan. Susun tebakan dari bank huruf dan petunjuk posisi yang terbuka, lalu tebak kalimat lengkapnya kapan saja. Tebakan salah <strong>tidak dikenai hukuman</strong>.</li>
           <li>Kalimat yang tepat membuat seluruh grup menang dan hadiah yang belum diambil dibatalkan.</li>
         </ol>
       </div>
@@ -70,6 +70,34 @@ function bankCardHtml(state) {
       <div class="card-body">
         ${bankHtml(state.bank.letters)}
         <p class="hint">Huruf di bank berasal dari kalimat rahasia dan dapat dipakai untuk membuka posisi huruf pada hadiah berikutnya.</p>
+      </div>
+    </section>`;
+}
+
+function revealedCardHtml(state) {
+  const positions = state.revealed?.positions || [];
+  const count = Number(state.revealed?.count || 0);
+  const total = Number(state.revealed?.total || 0);
+  return `
+    <section class="card sw-card" aria-labelledby="swRevealedHeading">
+      <div class="card-header">
+        <h3 id="swRevealedHeading">${icon("eye")} Petunjuk Posisi Terbuka</h3>
+        <span class="badge badge-neutral">${escapeHtml(formatNumber(count))}/${escapeHtml(formatNumber(total))} terbuka</span>
+      </div>
+      <div class="card-body">
+        ${
+          positions.length
+            ? `<div class="sw-bank">${positions
+                .map(
+                  (r) =>
+                    `<span class="sw-letter-chip">Posisi ${escapeHtml(formatNumber(r.position))} <small>${escapeHtml(
+                      r.letter
+                    )}</small></span>`
+                )
+                .join("")}</div>`
+            : '<p class="sw-bank-empty">Belum ada posisi huruf yang terbuka. Tukarkan hadiah "Cari Posisi Huruf" setelah ada huruf di bank untuk membuka satu posisi.</p>'
+        }
+        <p class="hint">Kalimat lengkap tidak ditampilkan di halaman ini. Gunakan posisi terbuka dan bank huruf sebagai petunjuk, lalu tebak kalimatnya di formulir bawah.</p>
       </div>
     </section>`;
 }
@@ -149,15 +177,6 @@ function wonLayoutHtml(state, noticeHtml) {
             group.won_at ? ` &bull; ${escapeHtml(formatDateTime(group.won_at))}` : ""
           }</p>
         </section>
-        <section class="card sw-card" aria-labelledby="swSentenceHeading">
-          <div class="card-header">
-            <h3 id="swSentenceHeading">${icon("sparkles")} Kalimat Rahasia</h3>
-            <span class="badge badge-success">${icon("unlock")}Terbuka</span>
-          </div>
-          <div class="card-body">
-            ${tokensHtml(state.tokens, { won: true })}
-          </div>
-        </section>
         ${bankCardHtml(state)}
       </div>
       <div class="sw-col">
@@ -172,7 +191,7 @@ function viewHeadHtml() {
     <div class="view-head">
       <div>
         <h1>Secret Words</h1>
-        <p>Kumpulkan huruf dari quiz yang selesai, buka posisi kalimat rahasia grup, lalu tebak kalimatnya bersama.</p>
+        <p>Kumpulkan huruf dari quiz yang selesai, buka posisi kalimat rahasia grup, lalu tebak kalimatnya bersama — tanpa preview kalimat.</p>
       </div>
       <div class="view-actions">
         <button type="button" class="btn btn-secondary" data-sw-refresh>${icon("refresh")}Muat Ulang</button>
@@ -224,27 +243,8 @@ function viewHtml(state, notice = "") {
     </div>
     <div class="sw-layout">
       <div class="sw-col">
-        <section class="card sw-card" aria-labelledby="swSentenceHeading">
-          <div class="card-header">
-            <h3 id="swSentenceHeading">${icon("sparkles")} Kalimat Rahasia</h3>
-            <span class="badge badge-info">${escapeHtml(formatNumber(state.revealed.total))} huruf</span>
-          </div>
-          <div class="card-body">
-            <div class="sw-progress-line">
-              <span>${escapeHtml(formatNumber(state.revealed.count))} dari ${escapeHtml(
-                formatNumber(state.revealed.total)
-              )} huruf terbuka</span>
-              <span>${escapeHtml(formatNumber(state.member_count))} anggota</span>
-            </div>
-            ${
-              state.revealed.total > 0
-                ? tokensHtml(state.tokens)
-                : '<p class="sw-bank-empty">Kalimat rahasia grup ini belum memiliki huruf yang dapat dibuka.</p>'
-            }
-            <p class="hint">Spasi dan tanda baca selalu terlihat; huruf yang belum terbuka ditandai kotak bertitik. Huruf yang sudah terbuka berlaku untuk seluruh anggota grup.</p>
-          </div>
-        </section>
         ${bankCardHtml(state)}
+        ${revealedCardHtml(state)}
         <section class="card sw-card" aria-labelledby="swGuessHeading">
           <div class="card-header">
             <h3 id="swGuessHeading">${icon("send")} Tebak Kalimat Rahasia</h3>

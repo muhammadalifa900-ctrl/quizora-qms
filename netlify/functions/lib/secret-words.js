@@ -1,11 +1,13 @@
 /* ==========================================================================
-   Quizora — Secret Words shared helpers (server-side only)
-   Normalisation, letter/box tokenisation, and attempt-reward lookup used by
-   both the Secret Words API and the attempt/submit handlers.
+   RecliumQuiz — Secret Words shared helpers (server-side only)
+   Normalisation, hidden-character tokenisation, and attempt-reward lookup
+   used by both the Secret Words API and the attempt/submit handlers.
    ========================================================================== */
 import { eq, inList } from "./supabase.js";
 
-const LETTER_RE = /\p{L}/u;
+// Letters and digits are both hidden in the participant view; spaces,
+// punctuation and symbols stay visible.
+const HIDDEN_CHAR_RE = /[\p{L}\p{N}]/u;
 
 /** Collapses whitespace to single spaces and trims, matching storage rules. */
 export function normalizeSecretSentence(value) {
@@ -13,18 +15,19 @@ export function normalizeSecretSentence(value) {
   return value.replace(/\s+/g, " ").trim();
 }
 
-export function isLetterChar(ch) {
-  return typeof ch === "string" && LETTER_RE.test(ch);
+export function isHiddenChar(ch) {
+  return typeof ch === "string" && HIDDEN_CHAR_RE.test(ch);
 }
 
-export function countLetters(sentence) {
-  return Array.from(String(sentence || "")).filter((ch) => LETTER_RE.test(ch)).length;
+export function countHiddenChars(sentence) {
+  return Array.from(String(sentence || "")).filter((ch) => HIDDEN_CHAR_RE.test(ch)).length;
 }
 
 /**
  * Builds display tokens for the secret sentence.
- * Letter characters become hideable boxes; spaces and punctuation stay visible.
- * Positions are 1-based codepoint indexes matching PostgreSQL char_length/substr.
+ * Letter and digit characters become hideable boxes; spaces, punctuation and
+ * symbols stay visible. Positions are 1-based codepoint indexes matching
+ * PostgreSQL char_length/substr.
  */
 export function buildTokens(sentence, revealedPositions = new Set(), revealAll = false) {
   const tokens = [];
@@ -32,7 +35,7 @@ export function buildTokens(sentence, revealedPositions = new Set(), revealAll =
   for (let i = 0; i < chars.length; i += 1) {
     const ch = chars[i];
     const position = i + 1;
-    if (LETTER_RE.test(ch)) {
+    if (HIDDEN_CHAR_RE.test(ch)) {
       const revealed = Boolean(revealAll || revealedPositions.has(position));
       tokens.push({
         type: "letter",
@@ -57,7 +60,8 @@ function summarizeLetters(rows) {
 
 /**
  * Full participant state for GET /api/secret-words/me.
- * Never includes the sentence or unrevealed letters while the group is active.
+ * Never includes the sentence or unrevealed hidden characters while the group
+ * is active.
  */
 export async function loadMySecretState(supabase, userId) {
   const now = new Date().toISOString();
@@ -174,7 +178,7 @@ export async function loadMySecretState(supabase, userId) {
     },
     revealed: {
       count: revealedRows.length,
-      total: countLetters(group.secret_sentence),
+      total: countHiddenChars(group.secret_sentence),
       positions: revealedRows,
     },
     tokens,

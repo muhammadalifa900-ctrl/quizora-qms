@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* ==========================================================================
-   Quizora — real load & concurrency test
+   RecliumQuiz — real load & concurrency test
    Drives N virtual users (default 20) simultaneously through the real stack:
    sign in -> open session -> start attempt -> load questions -> batched
    autosave -> restore -> submit -> read own result. Every request is measured
@@ -721,7 +721,7 @@ let fatal = null;
 let report = null;
 
 async function main() {
-  console.log(`[INFO] Quizora load test — target ${base}`);
+  console.log(`[INFO] RecliumQuiz load test — target ${base}`);
   console.log(`[INFO] Konfigurasi: ${USERS} virtual user, ${QUESTION_COUNT} pertanyaan × ${OPTION_COUNT} opsi (${MAX_SCORE} poin), autosave per batch ${BATCH_SIZE}, race concurrency ${RACE_CONCURRENCY}`);
   const adminLogin = await signInWithPassword(sb, anonKey, env.ADMIN_EMAIL, env.ADMIN_PASSWORD);
   if (!adminLogin.ok) throw new Error(`Login admin gagal: ${adminLogin.error || apiError(adminLogin)}. Jalankan "npm run bootstrap-admin" bila perlu.`);

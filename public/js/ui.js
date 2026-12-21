@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — shared UI helpers (DOM, formatters, toasts, dialogs)
+   RecliumQuiz — shared UI helpers (DOM, formatters, toasts, dialogs)
    ========================================================================== */
 import { icon } from "./icons.js";
 

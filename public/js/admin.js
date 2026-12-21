@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Admin dashboard shell, router and overview
+   RecliumQuiz — Admin dashboard shell, router and overview
    ========================================================================== */
 import { api, requireAuth, signOut, errorMessage } from "./api.js";
 import {
@@ -27,6 +27,7 @@ import { renderSecretWordsAdminView, cleanupSecretWordsAdminView } from "./admin
 let profile = null;
 let lastRoute = null;
 let handlingRoute = false;
+let pendingRoute = false;
 let dashboardReqToken = 0;
 
 const VIEW_META = {
@@ -93,7 +94,7 @@ function showView(viewId) {
 function updateTopbar(meta) {
   $("#topbarTitle").textContent = meta.title;
   $("#topbarSub").textContent = meta.sub;
-  document.title = `${meta.title} — Quizora`;
+  document.title = `${meta.title} — RecliumQuiz`;
 }
 
 function closeSidebar() {
@@ -250,7 +251,12 @@ async function renderDashboard(container) {
 
 /* ------------------------------------------------------------------ Route handling */
 async function handleRoute() {
-  if (handlingRoute) return;
+  if (handlingRoute) {
+    // A hash change arrived while the previous view was still loading.
+    // Remember it and re-run once the current route finishes instead of dropping it.
+    pendingRoute = true;
+    return;
+  }
   handlingRoute = true;
   try {
     const route = parseHash();
@@ -344,6 +350,10 @@ async function handleRoute() {
     toast(errorMessage(err), "error");
   } finally {
     handlingRoute = false;
+    if (pendingRoute) {
+      pendingRoute = false;
+      handleRoute();
+    }
   }
 }
 

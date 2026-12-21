@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Participant safety check-in & opt-in location sharing
+   RecliumQuiz — Participant safety check-in & opt-in location sharing
    Consent-first: geolocation is requested only after the participant checks
    the consent statement and presses "Bagikan Lokasi Saya". Sharing stops
    immediately when the participant stops it, when it expires, or when the
@@ -137,7 +137,7 @@ function activeShareHtml(share) {
         <span class="safety-live-dot" aria-hidden="true"></span>
         <div>
           <strong>Lokasi Anda sedang dibagikan ke panitia safety</strong>
-          <p class="muted">Hanya panitia safety yang dapat melihat. Lokasi diperbarui otomatis sekitar tiap 30 detik selama halaman Quizora terbuka.</p>
+          <p class="muted">Hanya panitia safety yang dapat melihat. Lokasi diperbarui otomatis sekitar tiap 30 detik selama halaman RecliumQuiz terbuka.</p>
         </div>
       </div>
       <div class="meta-grid safety-meta">
@@ -210,7 +210,7 @@ function inactiveShareHtml(share, groupValue) {
       <label class="safety-consent" for="safetyConsent">
         <input type="checkbox" id="safetyConsent" name="consent" value="yes" />
         <span>
-          <strong>Saya setuju</strong> lokasi saya dibagikan kepada panitia safety Quizora selama durasi yang saya pilih, hanya untuk membantu pencarian peserta yang tertinggal atau kehilangan HP.
+          <strong>Saya setuju</strong> lokasi saya dibagikan kepada panitia safety RecliumQuiz selama durasi yang saya pilih, hanya untuk membantu pencarian peserta yang tertinggal atau kehilangan HP.
           <span class="safety-consent-note">Saya dapat berhenti kapan saja. Saya paham berbagi berhenti saat halaman ditutup atau layar dikunci, dan tidak dapat melacak HP yang hilang atau mati.</span>
         </span>
       </label>
@@ -281,7 +281,7 @@ function safetyGuideHtml() {
           <li>Pilih durasi (mis. 1 jam atau 8 jam) lalu kirim. Anda dapat memperbarui atau menghentikannya kapan saja dari chat.</li>
           <li>Jika HP hilang, segera hubungi panitia dan gunakan Google <strong>Find My Device</strong> (Android) atau Apple <strong>Find My</strong> (iPhone) dari perangkat lain.</li>
         </ol>
-        <p class="hint">Lokasi yang dibagikan lewat WhatsApp diatur oleh WhatsApp, bukan Quizora. Fitur ini tidak dipakai untuk menilai atau menghukum peserta.</p>
+        <p class="hint">Lokasi yang dibagikan lewat WhatsApp diatur oleh WhatsApp, bukan RecliumQuiz. Fitur ini tidak dipakai untuk menilai atau menghukum peserta.</p>
       </div>
     </section>`;
 }
@@ -493,7 +493,7 @@ async function startShare(container) {
     toast("Lokasi mulai dibagikan ke panitia safety.", "success");
     await loadStatus({
       silent: true,
-      notice: "Berbagi lokasi aktif. Biarkan halaman Quizora tetap terbuka agar lokasi terus diperbarui.",
+      notice: "Berbagi lokasi aktif. Biarkan halaman RecliumQuiz tetap terbuka agar lokasi terus diperbarui.",
     });
   } catch (err) {
     setButtonLoading(startBtn, false);

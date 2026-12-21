@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Safety check-in & opt-in location sharing
+   RecliumQuiz — Safety check-in & opt-in location sharing
    Shared by the participant (#/safety) and admin (#/safety) views.
    ========================================================================== */
 
@@ -53,6 +53,7 @@
 
 .safety-card {
   height: 100%;
+  min-width: 0;
 }
 
 .safety-lead {
@@ -81,7 +82,7 @@
   border-radius: 12px;
   font-size: 0.88rem;
   line-height: 1.5;
-  color: #312e81;
+  color: #243126;
   cursor: pointer;
 }
 
@@ -98,7 +99,7 @@
   display: block;
   margin-top: 4px;
   font-size: 0.8rem;
-  color: #4338ca;
+  color: var(--primary);
 }
 
 .safety-active-panel {
@@ -252,6 +253,8 @@
 
 .safety-admin-card {
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .safety-admin-toolbar {
@@ -288,7 +291,7 @@
 .safety-filter-btn.active {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: #fffdf6;
 }
 
 .safety-search {
@@ -302,6 +305,8 @@
 
 .safety-table-wrap {
   overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
   border-top: 1px solid var(--border);
 }
 
@@ -313,6 +318,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .safety-person .avatar {
@@ -356,7 +362,7 @@
 }
 
 .safety-table tr.safety-row-alert td {
-  background: #fff5f5;
+  background: #fdf1ee;
 }
 
 .safety-table tr.safety-row-alert td:first-child {
@@ -364,7 +370,7 @@
 }
 
 .safety-table tr.safety-row-stale td {
-  background: #fffdf5;
+  background: #faf3e2;
 }
 
 .safety-table tr.safety-row-stale td:first-child {

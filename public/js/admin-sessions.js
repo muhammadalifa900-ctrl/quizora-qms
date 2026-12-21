@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Admin: sessions view, create-session dialog, participants monitor
+   RecliumQuiz — Admin: sessions view, create-session dialog, participants monitor
    ========================================================================== */
 import { api, errorMessage } from "./api.js";
 import {

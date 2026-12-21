@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Admin safety overview
+   RecliumQuiz — Admin safety overview
    Shows participant safety check-ins and the latest location only while a
    participant's consented share is active. Auto-refreshes every 20 seconds.
    ========================================================================== */

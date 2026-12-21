@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Admin: quiz editor (create / edit draft, publish, read-only view)
+   RecliumQuiz — Admin: quiz editor (create / edit draft, publish, read-only view)
    ========================================================================== */
 import { api, ApiError, errorMessage } from "./api.js";
 import {

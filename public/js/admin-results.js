@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Admin: participant results list and result detail (with keys)
+   RecliumQuiz — Admin: participant results list and result detail (with keys)
    ========================================================================== */
 import { api, ApiError, errorMessage } from "./api.js";
 import {

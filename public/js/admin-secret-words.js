@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Admin Secret Words view
+   RecliumQuiz — Admin Secret Words view
    Create/delete groups, edit names and secret sentences (locked once the
    group has activity), assign participants to groups and monitor the
    shared letter bank, revealed positions and rewards.
@@ -24,6 +24,21 @@ let rootEl = null;
 let currentData = null;
 let reqSeq = 0;
 let renderSeq = 0;
+
+const SECRET_HIDDEN_RE = /[\p{L}\p{N}]/u;
+
+function countHiddenChars(value) {
+  return Array.from(String(value || "")).filter((ch) => SECRET_HIDDEN_RE.test(ch)).length;
+}
+
+function sentenceError(sentence) {
+  const normalized = String(sentence || "").replace(/\s+/g, " ").trim();
+  if (!normalized) return "Kalimat rahasia wajib diisi.";
+  const count = countHiddenChars(normalized);
+  if (count < 3) return "Kalimat rahasia harus memiliki minimal 3 huruf.";
+  if (count > 20) return "Kalimat rahasia maksimal 20 huruf/angka.";
+  return "";
+}
 
 function findGroup(groupId) {
   return (currentData?.groups || []).find((g) => g.id === groupId) || null;
@@ -128,7 +143,7 @@ function editFormHtml(group, locked) {
           <span class="hint">${
             locked
               ? `Terkunci: ${escapeHtml(reason)}`
-              : "Dapat diubah selama grup belum memiliki hadiah, bank huruf, atau posisi terbuka."
+              : "Dapat diubah selama grup belum memiliki hadiah, bank huruf, atau posisi terbuka. Minimal 3, maksimal 20 huruf/angka tersembunyi."
           }</span>
         </div>
       </div>
@@ -252,8 +267,8 @@ function viewHtml(data) {
           </div>
           <div class="field">
             <label for="swNewSentence">Kalimat Rahasia</label>
-            <input class="input" id="swNewSentence" type="text" maxlength="300" autocomplete="off" placeholder="cth: Ilmu tanpa amal adalah pohon tanpa buah" required />
-            <span class="hint">Minimal 3 huruf, maksimal 300 karakter. Spasi berlebih akan dirapikan.</span>
+            <input class="input" id="swNewSentence" type="text" maxlength="300" autocomplete="off" placeholder="cth: Reclium3000 juara" required />
+            <span class="hint">Minimal 3, maksimal 20 huruf/angka tersembunyi. Spasi dan tanda baca tetap terlihat; spasi berlebih akan dirapikan.</span>
           </div>
         </div>
         <button type="submit" class="btn btn-primary" id="swCreateBtn">${icon("plus")}Buat Grup</button>
@@ -323,6 +338,12 @@ async function handleCreate(form) {
     sentenceEl?.focus();
     return;
   }
+  const createSentenceError = sentenceError(sentence);
+  if (createSentenceError) {
+    toast(createSentenceError, "error");
+    sentenceEl?.focus();
+    return;
+  }
   setButtonLoading(button, true, "Membuat grup...");
   try {
     await api("/api/secret-words/groups", {
@@ -352,6 +373,12 @@ async function handleEdit(form) {
   const patch = {};
   if (name !== group.name) patch.name = name;
   if (sentenceEl && !sentenceEl.disabled && sentence !== group.secret_sentence) {
+    const editSentenceError = sentenceError(sentence);
+    if (editSentenceError) {
+      toast(editSentenceError, "error");
+      sentenceEl.focus();
+      return;
+    }
     patch.secret_sentence = sentence;
   }
   if (!Object.keys(patch).length) {

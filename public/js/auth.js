@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quizora — Auth page controller (login / register)
+   RecliumQuiz — Auth page controller (login / register)
    ========================================================================== */
 import {
   adoptSessionFromUrl,

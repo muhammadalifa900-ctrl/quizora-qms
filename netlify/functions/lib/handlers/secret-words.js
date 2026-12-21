@@ -1,8 +1,9 @@
 /* ==========================================================================
-   Quizora — Secret Words API handlers
+   RecliumQuiz — Secret Words API handlers
    Admin: manage groups, secret sentences and admin-assigned members.
-   Participant: view shared bank/boxes, claim pending quiz rewards
-   (new letter or reveal one position of an owned letter), guess the sentence.
+   Participant: view shared bank and revealed positions, claim pending quiz
+   rewards (new letter or reveal one position of an owned letter), guess the
+   sentence.
    ========================================================================== */
 import { eq, inList, DbError } from "../supabase.js";
 import { HttpError } from "../http.js";
@@ -16,7 +17,7 @@ import {
 import { rateLimit, rateLimitKey } from "../rate-limit.js";
 import {
   normalizeSecretSentence,
-  countLetters,
+  countHiddenChars,
   loadMySecretState,
 } from "../secret-words.js";
 
@@ -58,7 +59,8 @@ function parseSentence(value) {
   const normalized = normalizeSecretSentence(value);
   if (!normalized) throw invalid("Kalimat rahasia wajib diisi.");
   if (Array.from(normalized).length > 300) throw invalid("Kalimat rahasia maksimal 300 karakter.");
-  if (countLetters(normalized) < 3) throw invalid("Kalimat rahasia harus memiliki minimal 3 huruf.");
+  if (countHiddenChars(normalized) > 20) throw invalid("Kalimat rahasia maksimal 20 huruf/angka.");
+  if (countHiddenChars(normalized) < 3) throw invalid("Kalimat rahasia harus memiliki minimal 3 huruf.");
   return normalized;
 }
 
@@ -290,7 +292,7 @@ export async function listGroups(ctx) {
       },
       revealed,
       revealed_count: revealed.length,
-      total_letters: countLetters(g.secret_sentence),
+      total_letters: countHiddenChars(g.secret_sentence),
       rewards: rewardsByGroup.get(g.id) || { total: 0, pending: 0, claimed: 0, letter_claims: 0, position_claims: 0 },
     };
   });

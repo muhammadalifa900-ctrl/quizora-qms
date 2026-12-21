@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Quiz Management System — HTML/CSS/JS + Netlify Functions + Supabase PostgreSQL",
+  "description": "RecliumQuiz - Quiz Management System: HTML/CSS/JS + Netlify Functions + Supabase PostgreSQL",
   "scripts": {
     "dev": "netlify dev",
     "serve:local": "node scripts/local-server.mjs",

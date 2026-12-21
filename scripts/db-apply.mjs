@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* ==========================================================================
-   Quizora — apply Supabase SQL migrations (and optional demo seed)
+   RecliumQuiz — apply Supabase SQL migrations (and optional demo seed)
    Uses a direct Postgres connection (SUPABASE_DB_URL). Each migration runs in
    its own transaction and is recorded in public.schema_migrations so repeated
    runs are safe. Requires the `pg` dev dependency.
@@ -27,7 +27,7 @@ const client = new Client({
   ssl: { rejectUnauthorized: false },
   connectionTimeoutMillis: 20_000,
   statement_timeout: 180_000,
-  application_name: "quizora-migrate",
+  application_name: "recliumquiz-migrate",
 });
 
 client.on("notice", (notice) => {

@@ -1,6 +1,6 @@
-# Panduan Safety Check-in & Berbagi Lokasi — Quizora + WhatsApp
+# Panduan Safety Check-in & Berbagi Lokasi — RecliumQuiz + WhatsApp
 
-Panduan praktis untuk panitia dan peserta kegiatan outing class (study tour, field trip, atau kegiatan komunitas lain). Dokumen ini menjelaskan fitur **Safety Check-in** di Quizora, panduan **Live Location WhatsApp** sebagai cadangan utama, serta aturan privasi yang wajib dipatuhi panitia.
+Panduan praktis untuk panitia dan peserta kegiatan outing class (study tour, field trip, atau kegiatan komunitas lain). Dokumen ini menjelaskan fitur **Safety Check-in** di RecliumQuiz, panduan **Live Location WhatsApp** sebagai cadangan utama, serta aturan privasi yang wajib dipatuhi panitia.
 
 > **Prinsip utama:** lokasi peserta **hanya** dikumpulkan jika peserta **memberikan persetujuan eksplisit**. Fitur ini mati secara default. Tidak ada pelacakan diam-diam, tidak ada riwayat lokasi, dan peserta dapat berhenti kapan saja.
 
@@ -10,17 +10,17 @@ Panduan praktis untuk panitia dan peserta kegiatan outing class (study tour, fie
 
 | Kebutuhan | Solusi |
 | --- | --- |
-| Memberi kabar aman / butuh bantuan tanpa membagikan lokasi | **Safety Check-in** di Quizora (tanpa koordinat) |
-| Panitia ingin tahu posisi peserta yang bersedia | **Berbagi Lokasi** di Quizora (opsional, berbasis waktu) |
+| Memberi kabar aman / butuh bantuan tanpa membagikan lokasi | **Safety Check-in** di RecliumQuiz (tanpa koordinat) |
+| Panitia ingin tahu posisi peserta yang bersedia | **Berbagi Lokasi** di RecliumQuiz (opsional, berbasis waktu) |
 | Peserta tertinggal / terpisah dari rombongan | Cek tab **Safety Peserta** di dashboard admin + hubungi peserta |
 | HP hilang atau layar terkunci | **Live Location WhatsApp** di grup panitia + Find My Device / Find My |
 | Peserta menolak berbagi lokasi | Tidak masalah — gunakan check-in manual dan *roll call* biasa |
 
-Fitur Quizora hanya berjalan selama halaman Quizora **terbuka dan layar tidak terkunci**. Karena itu, untuk perlindungan selama perjalanan, gunakan **kombinasi Quizora + Live Location WhatsApp**.
+Fitur RecliumQuiz hanya berjalan selama halaman RecliumQuiz **terbuka dan layar tidak terkunci**. Karena itu, untuk perlindungan selama perjalanan, gunakan **kombinasi RecliumQuiz + Live Location WhatsApp**.
 
 ---
 
-## 2. Fitur Safety di Quizora
+## 2. Fitur Safety di RecliumQuiz
 
 ### 2.1 Untuk peserta (`#/safety` → menu **Safety Check-in**)
 
@@ -31,7 +31,7 @@ Fitur Quizora hanya berjalan selama halaman Quizora **terbuka dan layar tidak te
 3. **Untuk membagikan lokasi:**
    1. Isi **Bus / Kelompok** (opsional, mis. `Bus 2` atau `Kelompok 5`).
    2. Pilih **Durasi Berbagi**: 30 menit, 1 jam, 2 jam, 4 jam, atau 8 jam. Berbagi berhenti otomatis saat durasi habis.
-   3. Centang pernyataan persetujuan: *"Saya setuju lokasi saya dibagikan kepada panitia safety Quizora selama durasi yang saya pilih..."*
+   3. Centang pernyataan persetujuan: *"Saya setuju lokasi saya dibagikan kepada panitia safety RecliumQuiz selama durasi yang saya pilih..."*
    4. Tekan **Bagikan Lokasi Saya**. Browser akan meminta izin lokasi (muncul sekali). Pilih **Izinkan**.
    5. Selama berbagi aktif, lokasi diperbarui otomatis sekitar **tiap 30 detik** selama halaman terbuka dan sedang dilihat. Kartu menampilkan sisa waktu, bus/kelompok, waktu pembaruan terakhir, dan akurasi.
    6. Tekan **Hentikan Berbagi Lokasi** kapan saja. Koordinat langsung dihapus dari server.
@@ -43,7 +43,7 @@ Fitur Quizora hanya berjalan selama halaman Quizora **terbuka dan layar tidak te
    - Pesan akan menjelaskan cara mengaktifkan izin lokasi di browser (setelan situs → Lokasi → Izinkan), lalu muat ulang halaman.
    - Check-in manual tetap bisa digunakan. Tidak ada paksaan berbagi lokasi.
 
-> **Penting:** Jangan menutup browser, mengunci layar, atau berpindah ke aplikasi lain terlalu lama saat bergantung pada berbagi lokasi Quizora. Browser (terutama iOS/Safari) dapat menangguhkan pembaruan lokasi ketika halaman tidak aktif. Untuk kondisi itu, gunakan Live Location WhatsApp.
+> **Penting:** Jangan menutup browser, mengunci layar, atau berpindah ke aplikasi lain terlalu lama saat bergantung pada berbagi lokasi RecliumQuiz. Browser (terutama iOS/Safari) dapat menangguhkan pembaruan lokasi ketika halaman tidak aktif. Untuk kondisi itu, gunakan Live Location WhatsApp.
 
 ### 2.2 Untuk panitia (`#/safety` → menu **Safety Peserta** di dashboard admin)
 
@@ -64,7 +64,7 @@ Halaman admin menampilkan:
 **Alur respons panitia:**
 
 1. **Butuh bantuan** → hubungi peserta via telepon/WA dalam < 1 menit. Jika lokasi aktif, buka peta; kirim tim terdekat. Jika tidak ada jawaban dan situasi berisiko, eskalasi ke koordinator lapangan/polisi setempat.
-2. **Lokasi stale > 5 menit** → peserta mungkin mengunci layar, menutup browser, kehilangan sinyal, atau HP mati. Hubungi peserta; minta memperbarui halaman Quizora atau aktifkan Live Location WhatsApp.
+2. **Lokasi stale > 5 menit** → peserta mungkin mengunci layar, menutup browser, kehilangan sinyal, atau HP mati. Hubungi peserta; minta memperbarui halaman RecliumQuiz atau aktifkan Live Location WhatsApp.
 3. **Belum check-in** → ingatkan peserta untuk check-in **Saya Aman** saat *roll call* berkala (mis. setiap turun bus/istirahat).
 4. **Tidak membagikan** → bukan pelanggaran. Gunakan *roll call* dan WA manual.
 
@@ -81,7 +81,7 @@ Halaman admin menampilkan:
 
 - **Retensi:** baris safety dihapus otomatis **24 jam setelah aktivitas terakhir** (pembaruan lokasi atau check-in/stop) oleh pembersihan di server. Tidak ada data safety yang dipakai untuk penilaian atau hukuman.
 - **Akses:** pembacaan dan penulisan hanya melalui API server (service role). Browser peserta tidak dapat membaca tabel `safety_shares` secara langsung (RLS aktif, tanpa hak akses `anon`/`authenticated`). Hanya akun admin yang dapat memanggil `GET /api/safety/overview`.
-- **Yang tidak dilakukan Quizora:** tidak ada pelacakan latar belakang, tidak ada riwayat perjalanan, tidak ada embed peta pihak ketiga (peta dibuka lewat tautan Google Maps di tab baru), tidak ada berbagi data ke pihak ketiga oleh Quizora, dan tidak ada lokasi yang dikirim oleh tombol check-in.
+- **Yang tidak dilakukan RecliumQuiz:** tidak ada pelacakan latar belakang, tidak ada riwayat perjalanan, tidak ada embed peta pihak ketiga (peta dibuka lewat tautan Google Maps di tab baru), tidak ada berbagi data ke pihak ketiga oleh RecliumQuiz, dan tidak ada lokasi yang dikirim oleh tombol check-in.
 
 ---
 
@@ -103,7 +103,7 @@ Live Location WhatsApp sangat berguna karena pembaruan lokasi dilakukan oleh apl
 1. Buka grup/chat tempat peserta mengirim live location, lalu ketuk pesan live location → peta akan menampilkan posisi terbaru peserta.
 2. Untuk melihat beberapa peserta sekaligus, buka setiap pesan live location; koordinat dapat dibuka di Google Maps melalui opsi bagikan/buka di peta.
 3. Minta peserta mengirim live location di **grup panitia khusus** (mis. "Panitia Outing — Live Location") atau ke nomor panitia penyelamat (*safety officer*) yang ditugaskan.
-4. Jadwalkan **roll call** berkala di grup: peserta yang belum check-in di Quizora diminta membalas "Aman — [bus]".
+4. Jadwalkan **roll call** berkala di grup: peserta yang belum check-in di RecliumQuiz diminta membalas "Aman — [bus]".
 
 ### 4.3 Jika HP hilang atau tertinggal
 
@@ -111,7 +111,7 @@ Live Location WhatsApp sangat berguna karena pembaruan lokasi dilakukan oleh apl
 2. **Android:** buka [google.com/android/find](https://www.google.com/android/find) dari perangkat lain → masuk akun Google yang sama → lihat lokasi terakhir, mainkan suara, kunci, atau hapus data.
 3. **iPhone:** buka aplikasi **Find My** atau [icloud.com/find](https://www.icloud.com/find) dari perangkat lain → masuk Apple ID yang sama → lihat lokasi, tandai sebagai hilang, atau hapus.
 4. Hubungi panitia/keamanan lokasi setempat, operator seluler untuk blokir SIM, dan **polisi (110)** bila dicurigai hilang/dicuri. Untuk darurat umum hubungi **112**.
-5. Ingat: aplikasi web Quizora **tidak dapat** melacak HP yang hilang, mati, atau tanpa koneksi. Data lokasi terakhir di panel admin hanya berasal dari sesi berbagi yang masih aktif sebelum HP hilang.
+5. Ingat: aplikasi web RecliumQuiz **tidak dapat** melacak HP yang hilang, mati, atau tanpa koneksi. Data lokasi terakhir di panel admin hanya berasal dari sesi berbagi yang masih aktif sebelum HP hilang.
 
 ---
 
@@ -123,20 +123,20 @@ Live Location WhatsApp sangat berguna karena pembaruan lokasi dilakukan oleh apl
 - Tunjuk 1–2 **safety officer** yang memegang tab **Safety Peserta** di dashboard admin.
 - Sampaikan ke peserta: fitur berbagi lokasi **opsional dan dengan persetujuan**; check-in manual tetap wajib saat *roll call*.
 - Minta peserta yang bersedia mengaktifkan **Live Location WhatsApp** untuk durasi kegiatan (bagikan di grup panitia). Ingatkan cara menghentikannya.
-- Pastikan situs Quizora diakses lewat **HTTPS** (mis. `https://quizora-qms.netlify.app`) agar izin lokasi browser tersedia.
+- Pastikan situs RecliumQuiz diakses lewat **HTTPS** (mis. `https://quizora-qms.netlify.app`) agar izin lokasi browser tersedia.
 
 **Selama kegiatan**
 
-- Lakukan *roll call* di setiap titik turun/naik bus dan waktu istirahat; minta peserta check-in **Saya Aman** di Quizora.
+- Lakukan *roll call* di setiap titik turun/naik bus dan waktu istirahat; minta peserta check-in **Saya Aman** di RecliumQuiz.
 - Pantau tab **Safety Peserta** (auto-refresh 20 detik) dan grup WhatsApp.
 - Respons **Butuh Bantuan** < 1 menit; respons **stale > 5 menit** dengan telepon/WA.
 - Jangan pernah membagikan tangkapan layar lokasi/status peserta ke grup umum atau media sosial.
 
 **Setelah kegiatan**
 
-- Ingatkan peserta untuk menekan **Hentikan Berbagi Lokasi** di Quizora dan menghentikan Live Location WhatsApp.
+- Ingatkan peserta untuk menekan **Hentikan Berbagi Lokasi** di RecliumQuiz dan menghentikan Live Location WhatsApp.
 - Pastikan tidak ada peserta berstatus **Butuh Bantuan** yang belum ditangani.
-- Data safety Quizora terhapus otomatis maksimal 24 jam setelah aktivitas terakhir; tidak perlu menghapus manual.
+- Data safety RecliumQuiz terhapus otomatis maksimal 24 jam setelah aktivitas terakhir; tidak perlu menghapus manual.
 - Evaluasi singkat: apakah ada peserta yang kesulitan izin lokasi, sinyal, atau pemahaman check-in.
 
 ---
@@ -154,7 +154,7 @@ Live Location WhatsApp sangat berguna karena pembaruan lokasi dilakukan oleh apl
 
 ## 7. Batasan teknis yang perlu diketahui
 
-- **Hanya saat halaman terbuka:** pembaruan lokasi Quizora berjalan saat tab terlihat dan layar tidak terkunci. Menutup browser/tab, mengunci layar, atau berpindah aplikasi dapat menghentikan pembaruan (terutama di iOS). Ini alasan **Live Location WhatsApp** menjadi cadangan utama.
+- **Hanya saat halaman terbuka:** pembaruan lokasi RecliumQuiz berjalan saat tab terlihat dan layar tidak terkunci. Menutup browser/tab, mengunci layar, atau berpindah aplikasi dapat menghentikan pembaruan (terutama di iOS). Ini alasan **Live Location WhatsApp** menjadi cadangan utama.
 - **Lokasi bisa tidak akurat:** akurasi bergantung pada GPS, Wi-Fi, dan sinyal seluler; di dalam gedung atau area terpencil bisa meleset puluhan–ratusan meter. Nilai akurasi ditampilkan di panel admin.
 - **HP hilang/mati:** tidak dapat dilacak oleh aplikasi web. Gunakan Find My Device / Find My dan prosedur kehilangan di atas.
 - **Izin browser:** izin lokasi hanya diminta setelah peserta menekan tombol berbagi (bukan saat halaman dimuat). Jika ditolak, peserta dapat mengaktifkannya lewat setelan situs lalu mencoba lagi.

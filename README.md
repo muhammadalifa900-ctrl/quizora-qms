@@ -1,4 +1,4 @@
-# Quizora — Quiz Management System
+# RecliumQuiz — Quiz Management System
 
 A full-stack Quiz Management System for running timed online quizzes: an admin dashboard for managing question banks and scheduled/manual sessions, and a participant dashboard for taking quizzes with autosave/restore and server-side grading.
 
@@ -24,7 +24,7 @@ A full-stack Quiz Management System for running timed online quizzes: an admin d
 - Timed quiz page with countdown, autosave per answer batch, autosave/reload restore from the server, submit with confirmation, and automatic expiry handling.
 - Result view with score and per-question review after submission.
 - Safety Check-in: explicit consent before any location is collected, 30/60/120/240/480-minute sharing windows, automatic ~30-second location updates while the page is open, one-tap stop (coordinates deleted immediately), manual `Saya Aman` / `Butuh Bantuan` check-in without location, and a WhatsApp live-location guide.
-- Secret Words: every completed quiz grants one pending reward for the participant's group (claimable on the quiz end screen or the Secret Words page). Claiming a reward either adds a random letter from the secret sentence to the group's shared **Bank Huruf**, or reveals one unrevealed position of a letter already in that bank. The hidden sentence is shown as letter boxes (spaces/punctuation visible). Members can guess the full sentence at any time — wrong guesses have no penalty (rate-limited); a correct guess (case/space-insensitive) wins the group, reveals the sentence to every member, and voids pending rewards.
+- Secret Words: every completed quiz grants one pending reward for the participant's group (claimable on the quiz end screen or the Secret Words page). Claiming a reward either adds a random letter from the secret sentence to the group's shared **Bank Huruf**, or reveals one unrevealed position of a letter already in that bank. The participant view never previews the hidden sentence or its length as letter boxes: hidden characters (both letters **and digits**, max 20) stay hidden, and the page only shows the shared bank letters and revealed position clues. Members can guess the full sentence at any time — wrong guesses have no penalty (rate-limited); a correct guess (case/space-insensitive) wins the group, reveals the full sentence to every member, and voids pending rewards.
 
 **Security**
 - Participants can only read their own attempts/results; admin routes return `403` for participants and `401` for unauthenticated requests.
@@ -36,6 +36,11 @@ A full-stack Quiz Management System for running timed online quizzes: an admin d
 - Safety data is consent-first and privacy-minimal: no share without server-side `consent: true`, no location history, coordinates cleared on stop/expiry, admin-only overview, no direct table/RPC access for browsers, and automatic 24-hour retention purge.
 - Secret Words tables and RPCs are RLS-enabled with all privileges revoked from `public`, `anon`, and `authenticated`; only the server-side `service_role` can use them after RBAC checks. Reward claiming is server-authoritative and race-safe (group+reward row locks, one reward per attempt, claim-once), and a DB trigger locks the secret sentence once a group has any reward, bank letter, revealed position, or win.
 - Strict security headers and CSP configured in `netlify.toml`; `Permissions-Policy` allows geolocation only for self (`geolocation=(self)`).
+
+**Branding & mobile UI**
+- RecliumQuiz uses an earthy Kebun Raya Bogor outing palette, with the Reclium logo, SMKN 1 Cibinong partner logo and Hyacie mascot packaged under `public/assets/` (no external image hosts; CSP-friendly).
+- Layouts are constrained for mobile (320–430 px): no horizontal page overflow, dialogs stay within the viewport, and the dashboard side navbar opens as a scrollable drawer width-limited to the screen.
+- Secret Words participant UI intentionally shows no hidden-sentence preview/letter-box grid and hides both letters and digits until positions are revealed or the group wins.
 
 ## Project Structure
 
@@ -61,10 +66,10 @@ scripts/
   bootstrap-admin.mjs         Creates/promotes the admin account
   seed-demo.mjs               Applies demo seed and publishes its quiz
   local-server.mjs            Local HTTP server for dev/tests (in-process API + static public/)
-  security-test.mjs           Automated security test suite (255 checks, including usernames/login, safety and Secret Words)
+  security-test.mjs           Automated security test suite (260 checks, including usernames/login, safety and Secret Words)
   load-test.mjs               Real concurrent load + consistency + race test (20 VUs, includes safety flow)
 docs/
-  SAFETY_GUIDE.md             Indonesian committee & participant guide (Quizora + WhatsApp live location)
+  SAFETY_GUIDE.md             Indonesian committee & participant guide (RecliumQuiz + WhatsApp live location)
 netlify.toml                  Publish dir, headers/CSP, function config
 ```
 
@@ -152,16 +157,17 @@ The project builds with no build command and publishes `public/`; functions live
 Start the local server (`npm run serve:local`) or point `BASE_URL` at the deployed site, then:
 
 ```bash
-npm run security-test   # 255 checks: auth/username login, RBAC, IDOR, RLS, answer-key secrecy, grading, session lifecycle, safety consent/privacy/expiry, Secret Words rewards/reveals/win/lock, rate limiting
+npm run security-test   # 260 checks: auth/username login, RBAC, IDOR, RLS, answer-key secrecy, grading, session lifecycle, safety consent/privacy/expiry, Secret Words rewards/reveals/20-hidden-char limit/win/lock, rate limiting
 npm run load-test       # 20 concurrent virtual users, quiz + safety flows, consistency checks, race-condition tests
 ```
 
 Both scripts create their own fixtures (users, quiz, session) and clean them up afterwards unless `SECURITY_TEST_KEEP=1` / `LOAD_TEST_KEEP=1` is set. `load-test` writes measured results to `load-test-results.json` (gitignored).
 
-Latest verified results (2026-12-21, deploy `6b274565011975b53b9cf0db`):
+Latest verified results (2026-12-21, deploy `6b28e571cc1438cee3ff98e0`; the live URL remains `https://quizora-qms.netlify.app`):
 
-- Security test: **255/255 passed** against both `http://localhost:8888` and `https://quizora-qms.netlify.app` (adds 100 Secret Words checks for admin groups/members, reward grants/idempotency, letter & position claims, shared bank/reveals, guessing, win reveal, sentence lock, removal cleanup, IDOR and direct PostgREST/RPC denial).
-- Secret Words UI smoke test (in-app browser, local): **11/11 passed** for admin group create/edit/delete/member assignment and participant hidden-box view, wrong guess (no penalty), normalized correct guess win/reveal, and admin winner/lock display.
+- Security test: **260/260 passed** against both `http://localhost:8888` and `https://quizora-qms.netlify.app` (includes the Secret Words admin/member/reward/reveal/guess/win/lock/cleanup/IDOR/RLS suite, hidden digit+letter token checks, and the 20-hidden-character limit enforced by both API and DB constraint).
+- Secret Words & mobile UI smoke test (headless Edge CDP, local and deployed): **46/46 passed on both targets** for RecliumQuiz branding + event assets (Reclium logo, SMKN 1 Cibinong logo, Hyacie mascot), participant active view with no sentence/letter-box preview and hidden digits, full-sentence win reveal, admin sentence preview/20-char hint, 16px mobile form controls (no iOS focus zoom), and no horizontal overflow or sidebar cutoff at 320/360/390/430 px across auth, participant and all admin views.
+- Secret Words UI smoke test (in-app browser, local, earlier letter-box build): **11/11 passed** for admin group create/edit/delete/member assignment and participant Secret Words flows, wrong guess (no penalty), normalized correct guess win/reveal, and admin winner/lock display.
 - Load test (2026-12-20, deploy `6b2734efabb0f3d0266ea7da`): **20/20 virtual users completed**, 0/260 failed requests, 13/13 consistency checks passed, 3/3 race checks passed, on both local and deployed targets.
 - Auth UI smoke test (headless Edge, local and deployed): **10/10 passed** for registration with username + email, duplicate-username handling, username login, email login, and wrong-password feedback.
 - Safety UI smoke test (headless Edge + mocked GPS, local): **14/14 passed** for participant share/stop/check-in and admin overview/maps/cleanup flows.
@@ -173,6 +179,6 @@ See [LOAD_TEST_REPORT.md](LOAD_TEST_REPORT.md) for the full measured latency tab
 
 - The deployed API performs several sequential round trips to Supabase (token verification, profile lookup, rate-limit RPC, action RPC). Combined with the distance to the Supabase region (e.g. `eu-west-1`), per-request latency from Indonesia is roughly 0.8–3 seconds under 20 concurrent users. To reduce latency for a specific audience, choose a Supabase region closer to users or use a closer Netlify region/functions deployment; optionally cache short-lived profile lookups.
 - The load test is a single-generator test (client and generator on one machine). Results represent 20 concurrent users, not a capacity ceiling for hundreds of users.
-- Browser geolocation works only over HTTPS/localhost, requires a user gesture and permission, and updates only while the Quizora page is open and visible. It cannot track a locked, offline, or lost phone. Use the WhatsApp/Google Maps live-location fallback and roll call described in `docs/SAFETY_GUIDE.md`.
+- Browser geolocation works only over HTTPS/localhost, requires a user gesture and permission, and updates only while the RecliumQuiz page is open and visible. It cannot track a locked, offline, or lost phone. Use the WhatsApp/Google Maps live-location fallback and roll call described in `docs/SAFETY_GUIDE.md`.
 - Safety location is stored as a single latest point only (no history), is never included in check-in requests, and is cleared on stop/expiry with a 24-hour retention purge.
 - Demo content comes from `supabase/seed.sql`; no mock data is used in application code.
